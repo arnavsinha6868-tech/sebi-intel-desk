@@ -80,6 +80,22 @@ class EnrichmentTests(unittest.TestCase):
         self.assertEqual(pdf,"https://www.sebi.gov.in/sebi_data/attachdocs/dec-2026/fixture.pdf")
         kind,records,n=update.parse_rows(LISTING.replace(b"/media/",b"/media-and-notifications/"),source("sebi_press"),source("sebi_press")["url"])
         self.assertEqual(n,1);self.assertEqual(kind,"articles")
+    def test_sebi_embedded_pdf_viewer(self):
+        raw=b'<h1>Sample</h1><h5>Dec 28, 2026</h5><a href="/web/?file=https%3A%2F%2Fwww.sebi.gov.in%2Fsebi_data%2Fattachdocs%2Fdec-2026%2Ffixture.pdf">Sample</a>'
+        _,pub,pdf=enrich.html_detail(raw,"https://www.sebi.gov.in/fixture.html","Sample",update.parse_date,update.link)
+        self.assertEqual(pdf,"https://www.sebi.gov.in/sebi_data/attachdocs/dec-2026/fixture.pdf")
+        raw=raw.replace(b'www.sebi.gov.in%2F',b'example.org%2F')
+        _,_,pdf=enrich.html_detail(raw,"https://www.sebi.gov.in/fixture.html","Sample",update.parse_date,update.link)
+        self.assertIsNone(pdf)
+    def test_currency_boundaries(self):
+        r=update.article("TEST FIXTURE: RBI directions","https://rbi.org.in/fixture",None,"",source("rbi_press"))
+        a=enrich.extract_facts(r,"The RBI directions refer to paragraphs. 3.5 and 3.9. The minimum amount referred to in the sample instructions is Rs. 10 lakh for each regulated entity.")
+        self.assertEqual(a["kf"],["Rs. 10 lakh"])
+    def test_pib_listing(self):
+        raw=f'<ul><li><a href="/PressReleaseDetail.aspx?PRID=999999">TEST FIXTURE: Official economic release</a> Posted on: {update.now().strftime("%d %b %Y")}</li></ul>'.encode()
+        kind,items,count=update.parse_pib_listing(raw,source("pib"),source("pib")["url"])
+        self.assertEqual((kind,count),("articles",1))
+        self.assertEqual(items[0]["published"],update.day())
     def test_grounded_brief(self):
         r=update.article("TEST FIXTURE: RBI monetary penalty", "https://rbi.org.in/fixture",None,"",source("rbi_press"))
         b="The Reserve Bank of India (RBI) imposed a monetary penalty of Rs. 15 lakh on a sample bank for non-compliance with Section 35A of the Banking Regulation Act, 1949. The test direction provides a time period within 30 days and mentions 12.5 per cent."

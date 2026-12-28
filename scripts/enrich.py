@@ -15,8 +15,8 @@ from pypdf import PdfReader
 MONTH = r'(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)'
 DATE = rf'(?:{MONTH}\s+\d{{1,2}},?\s+20\d{{2}}|\d{{1,2}}[- /]{MONTH}[- /]20\d{{2}}|\d{{1,2}}[./-]\d{{1,2}}[./-]20\d{{2}}|20\d{{2}}-\d{{2}}-\d{{2}})'
 NUM = r'\d[\d,]*(?:\.\d+)?'
-AMOUNT = rf'(?:₹\s*|Rs\.?\s*|INR\s*|US\$\s*|USD\s*|\$\s*){NUM}(?:\s*(?:lakh\s+crore|crores?|lakhs?|million|billion|trillion|thousand|hundred))?'
-PERCENT = rf'{NUM}\s*(?:%|per\s*cent|percent|basis\s+points?|bps)'
+AMOUNT = rf'(?<![\w])(?:₹\s*|Rs\.?\s*|INR\s*|US\$\s*|USD\s*|\$\s*){NUM}(?:\s*(?:lakh\s+crore|crores?|lakhs?|million|billion|trillion|thousand|hundred))?'
+PERCENT = rf'(?<![\w.]){NUM}\s*(?:%|per\s*cent|percent|basis\s+points?|bps)'
 PERIOD = rf'{NUM}\s*(?:working\s+days?|business\s+days?|calendar\s+days?|days?|months?|years?|hours?)\b'
 SECTION = r'(?:section|regulation|rule|clause)\s+\d+[A-Za-z]?(?:\s*\([\da-z]+\))*'
 ACT = r'\b(?:SEBI Act|Securities and Exchange Board of India Act|Reserve Bank of India Act|RBI Act|Banking Regulation Act|Companies Act|Securities Contracts\s*\(Regulation\) Act|Depositories Act|Foreign Exchange Management Act|Payment and Settlement Systems Act|Insolvency and Bankruptcy Code|Prevention of Money Laundering Act)(?:,?\s*\d{4})?'
@@ -43,7 +43,7 @@ TOPICS = (
     (r'\b(?:lodr|listed entit|listing obligation|disclosure|corporate governance)\b', 'SEBI LODR Regulations, listed-entity disclosure and corporate governance'),
     (r'\b(?:clearing corporation|stock exchange|depository|settlement cycle|mii|miis)\b', 'Market infrastructure institutions, NSE/BSE, NSDL/CDSL, clearing and settlement'),
     (r'\b(?:mutual fund|aif|reit|invit|portfolio management|investment adviser|research analyst|fractional ownership)\b', 'Regulated investment products, pooled investment vehicles, intermediaries and investor protection'),
-    (r'\b(?:digital payment|upi|payment system|payment aggregator|wallet|customer protection|kyc)\b', 'Payment and Settlement Systems Act 2007, digital payment instruments, KYC and consumer protection'),
+    (r'\b(?:digital payments?|upi|payment systems?|payment aggregators?|wallet|customer protection|kyc)\b', 'Payment and Settlement Systems Act 2007, digital payment instruments, KYC and consumer protection'),
     (r'\b(?:repo|monetary policy|inflation|liquidity|crr|slr|mpc)\b', 'RBI Act 1934, monetary policy, repo rate, CRR, SLR and MPC'),
     (r'\b(?:gdp|budget|fiscal deficit|taxation|government securit|bond|auction|economic survey)\b', 'Fiscal and monetary policy, GDP, public debt, bonds and yields'),
     (r'\b(?:report|index|ranking|survey|statistics)\b', 'Report-publishing institutions, data indicators and methodology'),
@@ -92,8 +92,16 @@ def html_detail(raw, base, title, parse_date, official_link):
     for el in doc.xpath('//a[@href]|//iframe[@src]|//embed[@src]|//object[@data]'):
         rawlink=el.get('href') or el.get('src') or el.get('data') or ''
         u=official_link(rawlink,base)
-        if not u or not re.search(r'\.pdf(?:$|\?)',u,re.I):continue
-        score=0
+        if not u:continue
+        # SEBI links to /web/?file=<encoded official PDF>, not to the PDF itself.
+        # Unwrap this verified viewer, rechecking the nested URL's official domain.
+        parsed=url.urlsplit(u)
+        nested=url.parse_qs(parsed.query).get('file',[])
+        viewer=bool(nested and parsed.path.rstrip('/')=='/web')
+        if viewer:
+            u=official_link(nested[0],base)
+        if not u or not re.search(r'\.pdf$',url.urlsplit(u).path,re.I):continue
+        score=10 if viewer else 0
         if el.tag in ('iframe','embed','object'):score+=10
         if '/sebi_data/' in u.lower() or 'rbi.org.in' in u:score+=3
         if clean(el.text_content()).casefold()==clean(title).casefold():score+=20
@@ -217,5 +225,5 @@ def extract_facts(record, body, parsed_date=None, detail_url=None, method=None):
     a.update(sum=summary, rf=facts, kf=uniq(amounts+rates+deadlines+effective,8), sgk=related_topics(a['c'],title),
              qt='Regulatory action' if penalty or re.search(r'appeal|adjudication|recovery|settlement order',title,re.I) else 'Numerical figure' if amounts or rates else 'Legal provision' if laws or provisions else 'Institution / concept',
              ec='Automatically extracted facts and study links, not expert-reviewed. Numerical mentions may have different contexts; check applicability, scope and operative dates in the original document.',
-             detail_status='enriched' if content_ok else 'headline_only', detail_url=detail_url or a['u'], detail_method=method or 'headline')
+             detail_status='enriched' if content_ok else 'headline_only', detail_url=detail_url or a['u'], detail_method=method or 'headline', detail_version=2)
     return a

@@ -245,13 +245,34 @@ def parse_rows(raw,src,base,career=False):
         raise ValueError("No expected official document links found; source layout may have changed")
     return ("recruitment" if career else "articles"),out,recognized
 
+def parse_pib_listing(raw,src,base):
+    # The official monthly list groups releases by ministry. Select recent
+    # releases across all ministries, rather than taking the first ministry.
+    doc=enrich.lh.fromstring(raw)
+    out=[];seen=set();cutoff=(now().date()-dt.timedelta(days=3)).isoformat()
+    for a in doc.xpath('//a[@href]'):
+        u=link(a.get("href"),base);title=text(a.text_content())
+        if not u or len(title)<15 or not re.search(r"(?:PressReleseDetail|PressReleaseDetail|PressReleasePage)\.aspx",u,re.I) or not re.search(r"[?&]PRID=\d+",u,re.I):continue
+        li=next(iter(a.iterancestors("li")),None)
+        if li is None:continue
+        rowtext=text(li.text_content(),1000)
+        m=re.search(r"Posted on:\s*("+enrich.DATE+r")",rowtext,re.I)
+        pub=parse_date(m.group(1)) if m else None
+        if not pub or pub<cutoff or canon(u) in seen:continue
+        seen.add(canon(u))
+        out.append(article(title,u,pub,"",src))
+    if not out:raise ValueError("No recent dated releases in official PIB listing")
+    order={"VERY_HIGH":3,"HIGH":2,"MODERATE":1,"LOW":0}
+    out.sort(key=lambda a:(a["d"],order.get(a["p"],0)),reverse=True)
+    return "articles",out[:35],len(out)
+
 def collect(src):
     attempts=[{"url":src["url"],"type":src["type"]}]+src.get("alternates",[])
     errors=[]
     for candidate in attempts:
         try:
             raw,final=download(candidate["url"])
-            kind,records,examined=parse_feed(raw,src,final) if candidate["type"]=="rss" else parse_rows(raw,src,final,candidate["type"]=="career")
+            kind,records,examined=parse_feed(raw,src,final) if candidate["type"]=="rss" else parse_pib_listing(raw,src,final) if candidate["type"]=="pib_listing" else parse_rows(raw,src,final,candidate["type"]=="career")
             return {"ok":True,"kind":kind,"records":records,"examined":examined,"method":candidate["type"],"url":final}
         except Exception as exc:
             errors.append(f"{candidate['url']}: {type(exc).__name__}: {str(exc)[:180]}")
@@ -293,14 +314,18 @@ def enrich_record(record):
     except Exception as exc:
         updated=enrich.extract_facts(record,"",record.get("published"))
         updated["detail_error"]=f"{type(exc).__name__}: {str(exc)[:180]}"
+    if record.get("detail_status")=="enriched" and updated.get("detail_status")!="enriched":
+        # Keep earlier extracted material if source has temporarily become unreadable.
+        # Remove ungrounded old currency artifacts from the previous pattern instead of trusting them.
+        updated=enrich.extract_facts(record,"",record.get("published"))
     updated["detail_attempted_at"]=stamp()
     return updated
 
-def enrich_articles(state, limit=75):
+def enrich_articles(state, limit=105):
     # Backfill existing headline-only entries as well as newly fetched articles.
     # Enriched cards keep their IDs, so locally saved study progress stays intact.
     cutoff=(now()-dt.timedelta(hours=20)).isoformat(timespec="seconds")
-    candidates=[a for a in state["articles"] if a.get("detail_status")!="enriched" and a.get("detail_attempted_at", "")<cutoff]
+    candidates=[a for a in state["articles"] if a.get("detail_version")!=2 or (a.get("detail_status")!="enriched" and a.get("detail_attempted_at", "")<cutoff)]
     candidates.sort(key=lambda a:(not bool(a.get("detail_attempted_at")),a.get("d","")),reverse=True)
     candidates=candidates[:limit]
     if not candidates:return

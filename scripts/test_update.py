@@ -91,6 +91,15 @@ class EnrichmentTests(unittest.TestCase):
         r=update.article("TEST FIXTURE: RBI directions","https://rbi.org.in/fixture",None,"",source("rbi_press"))
         a=enrich.extract_facts(r,"The RBI directions refer to paragraphs. 3.5 and 3.9. The minimum amount referred to in the sample instructions is Rs. 10 lakh for each regulated entity.")
         self.assertEqual(a["kf"],["Rs. 10 lakh"])
+    def test_english_pib_only(self):
+        self.assertFalse(any(s["id"]=="pib_hi" for s in update.CONFIG))
+        self.assertTrue(update.hindi_pib({"s":"PIB Hindi RSS","h":"English title","l":"hi"}))
+        self.assertTrue(update.hindi_pib({"s":"PIB","h":"हिन्दी समाचार","l":"en"}))
+        self.assertFalse(update.hindi_pib({"s":"PIB English RSS","h":"English release","l":"en"}))
+        old="https://www.pib.gov.in/PressReleseDetail.aspx?PRID=123"
+        new=enrich.pib_english_url(old)
+        self.assertEqual(new,"https://www.pib.gov.in/PressReleseDetailm.aspx?PRID=123&lang=1&reg=3")
+        self.assertEqual(update.canon(old),update.canon(new))
     def test_pib_listing(self):
         raw=f'<ul><li><a href="/PressReleaseDetail.aspx?PRID=999999">TEST FIXTURE: Official economic release</a> Posted on: {update.now().strftime("%d %b %Y")}</li></ul>'.encode()
         kind,items,count=update.parse_pib_listing(raw,source("pib"),source("pib")["url"])

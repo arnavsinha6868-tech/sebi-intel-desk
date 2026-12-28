@@ -134,11 +134,22 @@ def pdf_detail(raw):
     return '\n'.join((page.extract_text() or '')[:12000] for page in reader.pages[:5])[:40000]
 
 
+def pib_english_url(raw):
+    """PIB's official mobile release page supports explicit English selection."""
+    parsed=url.urlsplit(raw)
+    if not ((parsed.hostname or "")=="pib.gov.in" or (parsed.hostname or "").endswith(".pib.gov.in")):return raw
+    prid=next((v for k,v in url.parse_qsl(parsed.query) if k.lower()=="prid" and v.isdigit()),None)
+    return "https://www.pib.gov.in/PressReleseDetailm.aspx?PRID="+prid+"&lang=1&reg=3" if prid else raw
+
+
 def fetch_detail(record, download, parse_date, official_link):
-    raw,base=download(record['u'])
+    requested=pib_english_url(record['u']) if record.get('s')=='PIB English RSS' else record['u']
+    raw,base=download(requested)
     if raw.startswith(b'%PDF-'):
         return pdf_detail(raw),None,base,'PDF'
     body,pub,pdf=html_detail(raw,base,record['h'],parse_date,official_link)
+    if record.get('s')=='PIB English RSS' and len(re.findall(r'[\u0900-\u097f]',body))>max(25,len(re.findall(r'[A-Za-z]',body))//3):
+        return '',pub,base,'HTML'
     if pdf and (not body or 'sebi.gov.in' in base):
         try:
             content,final=download(pdf)
@@ -185,7 +196,7 @@ def extract_facts(record, body, parsed_date=None, detail_url=None, method=None):
     # Do not classify an individual enforcement order as an important general rule.
     if re.search(r'\b(?:appeal no\.?|recovery certificate|remittance|settlement order|adjudication order|monetary penalty|attachment|release order)\b',title,re.I):
         a['p']='MODERATE'
-    if penalty:
+    if penalty and re.search(r'\b(?:monetary penalty|imposes? penalty|imposition of penalty)\b',title,re.I):
         summary=f'{"RBI" if a["c"]=="cat-rbi-banking" else "The regulator"} reported a monetary penalty of {penalty.group(1)} in this matter.'
         if laws:summary+=' The release refers to '+', '.join(laws[:2])+'.'
         if provisions:summary+=' Provisions cited include '+', '.join(provisions[:3])+'.'
@@ -222,8 +233,8 @@ def extract_facts(record, body, parsed_date=None, detail_url=None, method=None):
         if prior.startswith('Official feed excerpt:'):
             facts.append(prior)
         facts.append('Full document could not be read automatically; only available headline/feed facts shown. Open the official link.')
-    a.update(sum=summary, rf=facts, kf=uniq(amounts+rates+deadlines+effective,8), sgk=related_topics(a['c'],title),
+    a.update(sum=summary, rf=facts, kf=uniq(amounts+rates+deadlines+effective,8), sgk=('Right to Information Act 2005, disclosure exemptions and RTI appeals' if re.search(r'\b(?:RTI Act|Right to Information Act)\b',evidence,re.I) and re.search(r'\bappeal\b',title,re.I) else related_topics(a['c'],title)),
              qt='Regulatory action' if penalty or re.search(r'appeal|adjudication|recovery|settlement order',title,re.I) else 'Numerical figure' if amounts or rates else 'Legal provision' if laws or provisions else 'Institution / concept',
              ec='Automatically extracted facts and study links, not expert-reviewed. Numerical mentions may have different contexts; check applicability, scope and operative dates in the original document.',
-             detail_status='enriched' if content_ok else 'headline_only', detail_url=detail_url or a['u'], detail_method=method or 'headline', detail_version=2)
+             detail_status='enriched' if content_ok else 'headline_only', detail_url=detail_url or a['u'], detail_method=method or 'headline', detail_version=3)
     return a

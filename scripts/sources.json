@@ -54,12 +54,6 @@
   ]
  },
  {
-  "id": "pib_hi",
-  "label": "PIB Hindi RSS",
-  "type": "rss",
-  "url": "https://pib.gov.in/RssMain.aspx?ModId=6&Lang=2&Regid=3"
- },
- {
   "id": "careers",
   "label": "SEBI Careers vacancies",
   "type": "career",

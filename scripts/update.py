@@ -57,6 +57,9 @@ def canon(s):
         if host == d or host.endswith("." + d):
             host = d
             break
+    if host=="pib.gov.in":
+        prid=next((v for k,v in url.parse_qsl(p.query) if k.lower()=="prid" and v.isdigit()),None)
+        if prid:return host+"/pressrelease?prid="+prid
     q = sorted((k.lower(),v) for k,v in url.parse_qsl(p.query) if not k.lower().startswith("utm_"))
     return host+p.path.lower().rstrip("/") + ("?"+url.urlencode(q) if q else "")
 
@@ -134,6 +137,7 @@ def classify(source,title,desc):
     return "cat-general","General affairs · review relevance","LOW"
 
 def article(title,u,pub,desc,src):
+    if src["id"]=="pib":u=enrich.pib_english_url(u)
     c,sc,p=classify(src["id"],title,desc)
     return {
         "id":"gh_live_"+hashlib.sha256((canon(u)+"|"+("hi" if src["id"]=="pib_hi" else "en")).encode()).hexdigest()[:24],
@@ -325,7 +329,7 @@ def enrich_articles(state, limit=105):
     # Backfill existing headline-only entries as well as newly fetched articles.
     # Enriched cards keep their IDs, so locally saved study progress stays intact.
     cutoff=(now()-dt.timedelta(hours=20)).isoformat(timespec="seconds")
-    candidates=[a for a in state["articles"] if a.get("detail_version")!=2 or (a.get("detail_status")!="enriched" and a.get("detail_attempted_at", "")<cutoff)]
+    candidates=[a for a in state["articles"] if a.get("detail_version")!=3 or (a.get("detail_status")!="enriched" and a.get("detail_attempted_at", "")<cutoff)]
     candidates.sort(key=lambda a:(not bool(a.get("detail_attempted_at")),a.get("d","")),reverse=True)
     candidates=candidates[:limit]
     if not candidates:return
@@ -352,12 +356,21 @@ def write_state(state,path):
     tmp.write_text(json.dumps(state,ensure_ascii=False,separators=(",",":"))+"\n",encoding="utf-8")
     tmp.replace(path)
 
+def hindi_pib(record):
+    source=str(record.get("s",""))
+    is_pib="pib" in source.lower() or "pib.gov.in" in str(record.get("u","")).lower()
+    return is_pib and ("hindi" in source.lower() or record.get("l")=="hi" or bool(re.search(r"[\u0900-\u097f]",str(record.get("h","")))))
+
 def main():
     parser=argparse.ArgumentParser()
     parser.add_argument("--mode",choices=["all","current","careers"],default="all")
     parser.add_argument("--state",type=Path,default=STATE)
     args=parser.parse_args()
     state=load_state(args.state);seed=seed_data()
+    state["articles"]=[a for a in state["articles"] if not hindi_pib(a)]
+    state["sources"].pop("pib_hi",None)
+    for a in state["articles"]:
+        if a.get("s")=="PIB English RSS":a["u"]=enrich.pib_english_url(a["u"])
     selected=[s for s in CONFIG if args.mode=="all" or (args.mode=="careers")== (s["type"]=="career")]
     start=stamp()
     results={}
@@ -367,7 +380,7 @@ def main():
             src=futures[f];r=f.result();m=state["sources"].setdefault(src["id"],{})
             m.update({"id":src["id"],"label":src["label"],"url":src["url"],"lastAttempt":start})
             if r["ok"]:
-                added=merge(state,seed,r["kind"],r["records"])
+                added=merge(state,seed,r["kind"],[a for a in r["records"] if not hindi_pib(a)] if r["kind"]=="articles" else r["records"])
                 m.update(lastSuccess=stamp(),lastError=None,newCount=added,examined=r["examined"],method=r["method"],actualUrl=r["url"])
                 print(f'{src["id"]}: {added} new / {r["examined"]} examined')
             else:

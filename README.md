@@ -52,7 +52,7 @@ permissions and branch rules; grant write access only to this repository as need
 ## How the site works
 
 The GitHub runner fetches official HTTPS SEBI, RBI and PIB RSS feeds and listing pages
-(including Hindi PIB, SEBI press releases, circulars, vacancies and results).
+(English PIB only, SEBI press releases, circulars, vacancies and results).
 It checks the source domain, parses available official titles, links, dates and short
 feed excerpts, reads linked official HTML and PDFs (up to five pages per PDF), extracts grounded monetary figures, statutory references, dates, vocabulary and related static GK using rules, prioritises likely relevant updates heuristically, and deduplicates
 by title and canonical URL. RBI official listing pages are fallbacks for the RSS sources.

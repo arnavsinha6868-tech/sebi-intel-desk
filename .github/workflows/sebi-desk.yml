@@ -28,7 +28,7 @@ concurrency:
 jobs:
   update-and-publish:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -42,6 +42,8 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Install official document parsing dependencies
+        run: python -m pip install "pypdf>=6,<7" "lxml>=5,<7"
       - name: Test parsers and deduplication
         run: python -m unittest discover -s scripts -p 'test_*.py' -v
       - name: Collect official updates

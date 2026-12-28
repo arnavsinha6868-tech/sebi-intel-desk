@@ -5,6 +5,7 @@ import unittest
 from unittest.mock import patch
 
 import update
+import enrich
 
 RSS=b'''<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0"><channel><title>Fixture</title>
@@ -64,5 +65,52 @@ class Tests(unittest.TestCase):
             self.assertFalse(update.official(u))
     def test_bad_feed(self):
         with self.assertRaises(ValueError):update.parse_feed(b'<html>Denied</html>',source("sebi"),source("sebi")["url"])
+
+class EnrichmentTests(unittest.TestCase):
+    def test_document_with_aspx_form_and_date(self):
+        raw=b"""<html><body><form><h2>Sample official release</h2><h5>Dec 28, 2026</h5><div id="lblContent"><p>The Reserve Bank of India announced a new synthetic test measure applicable to sample regulated entities for fixture purposes only.</p></div></form></body></html>"""
+        body,date,pdf=enrich.html_detail(raw,"https://www.rbi.org.in/fixture.aspx","Sample official release",update.parse_date,update.link)
+        self.assertIn("synthetic test measure",body)
+        self.assertEqual(date,"2026-12-28")
+        self.assertIsNone(pdf)
+    def test_pdf_link_and_sebi_listing(self):
+        raw=b"""<h1>TEST FIXTURE: Official SEBI circular</h1><h5>Dec 28, 2026</h5><iframe src="/sebi_data/attachdocs/dec-2026/fixture.pdf"></iframe>"""
+        _,date,pdf=enrich.html_detail(raw,"https://www.sebi.gov.in/fixture.html","TEST FIXTURE: Official SEBI circular",update.parse_date,update.link)
+        self.assertEqual(date,"2026-12-28")
+        self.assertEqual(pdf,"https://www.sebi.gov.in/sebi_data/attachdocs/dec-2026/fixture.pdf")
+        kind,records,n=update.parse_rows(LISTING.replace(b"/media/",b"/media-and-notifications/"),source("sebi_press"),source("sebi_press")["url"])
+        self.assertEqual(n,1);self.assertEqual(kind,"articles")
+    def test_grounded_brief(self):
+        r=update.article("TEST FIXTURE: RBI monetary penalty", "https://rbi.org.in/fixture",None,"",source("rbi_press"))
+        b="The Reserve Bank of India (RBI) imposed a monetary penalty of Rs. 15 lakh on a sample bank for non-compliance with Section 35A of the Banking Regulation Act, 1949. The test direction provides a time period within 30 days and mentions 12.5 per cent."
+        a=enrich.extract_facts(r,b,"2026-12-28",r["u"],"HTML")
+        self.assertEqual(a["id"],r["id"])
+        self.assertEqual(a["published"],"2026-12-28")
+        self.assertEqual(a["detail_status"],"enriched")
+        self.assertIn("Rs. 15 lakh",a["sum"])
+        self.assertIn("30 days",a["kf"])
+        self.assertIn("12.5 per cent",a["kf"])
+        self.assertIn("Banking Regulation Act",a["sgk"])
+        self.assertEqual(a["p"],"MODERATE")
+    def test_empty_document_stays_honestly_headline_only(self):
+        r=update.article("TEST FIXTURE: SEBI market update","https://www.sebi.gov.in/fixture",None,"Official feed excerpt: Synthetic sample.",source("sebi"))
+        a=enrich.extract_facts(r,"")
+        self.assertEqual(a["detail_status"],"headline_only")
+        self.assertIsNone(a["published"])
+        self.assertTrue(any("Synthetic sample" in x for x in a["rf"]))
+        self.assertTrue(a["sgk"])
+    def test_existing_id_preserved_on_detail_backfill(self):
+        r=update.article("TEST FIXTURE: SEBI update","https://www.sebi.gov.in/fixture",None,"",source("sebi"))
+        state={"articles":[r]}
+        with patch.object(update,"enrich_record",side_effect=lambda x:dict(x,detail_status="enriched",sum="TEST brief")):
+            update.enrich_articles(state)
+        self.assertEqual(state["articles"][0]["id"],r["id"])
+        self.assertEqual(state["articles"][0]["sum"],"TEST brief")
+    def test_later_listing_adds_missing_publication_date(self):
+        r=update.article("TEST FIXTURE: SEBI update","https://www.sebi.gov.in/fixture",None,"",source("sebi"))
+        state={"articles":[r]}
+        same=dict(r,published="2026-12-28",d="2026-12-28")
+        self.assertEqual(update.merge(state,{"articles":[]},"articles",[same]),0)
+        self.assertEqual(state["articles"][0]["published"],"2026-12-28")
 
 if __name__=="__main__":unittest.main()

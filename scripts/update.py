@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Collect official source links on a GitHub runner; no API keys or dependencies."""
+"""Collect official source links on a GitHub runner; no API keys or paid services."""
 from __future__ import annotations
 
 import argparse
@@ -15,6 +15,8 @@ import re
 import urllib.parse as url
 import urllib.request as req
 import xml.etree.ElementTree as ET
+
+import enrich
 
 ROOT = Path(__file__).resolve().parents[1]
 STATE = ROOT / "site/data/state.json"
@@ -232,7 +234,7 @@ def parse_rows(raw,src,base,career=False):
                     "official_url":u,"document_url":None,"auto":True,"fetched_at":stamp()})
             else:
                 if src["id"].startswith("sebi"):
-                    allowed=re.search(r"/(?:legal|media)/[^/]+/[^/]+/.+\.html$",parsed.path,re.I)
+                    allowed=re.search(r"/(?:legal|media|media-and-notifications)/[^/]+/[^/]+/.+\.html$|/sebi_data/(?:attachdocs|commondocs)/.+\.pdf$",parsed.path,re.I)
                 else:
                     allowed=re.search(r"BS_PressReleaseDisplay\.aspx|NotificationUser\.aspx|BS_ViewMasDirections\.aspx",parsed.path,re.I) and bool(parsed.query)
                 if not allowed:
@@ -268,12 +270,47 @@ def record_title(x,kind):
 def merge(state,seed,kind,records):
     keys={record_key(x,kind) for x in seed[kind]+state[kind] if x.get("u" if kind=="articles" else "official_url")}
     titles={record_title(x,kind) for x in seed[kind]+state[kind]}
+    existing={record_key(x,kind):x for x in state[kind]}
     n=0
     for record in records:
         k=record_key(record,kind);t=record_title(record,kind)
+        if k in existing and kind=="articles":
+            # A listing may provide a reliable date missing from RSS. Preserve IDs and existing enriched facts.
+            old=existing[k]
+            if record.get("published") and not old.get("published"):
+                old["published"]=record["published"];old["d"]=record["published"]
+                if old.get("detail_status")=="enriched":
+                    old["rf"]=[f if not f.startswith("Source: ") else "Source: "+old["s"]+" · Published "+old["published"] for f in old["rf"]]
+            continue
         if k in keys or t in titles:continue
-        keys.add(k);titles.add(t);state[kind].append(record);n+=1
+        keys.add(k);titles.add(t);state[kind].append(record);existing[k]=record;n+=1
     return n
+
+def enrich_record(record):
+    try:
+        body,pub,detail_url,method=enrich.fetch_detail(record,download,parse_date,link)
+        updated=enrich.extract_facts(record,body,pub,detail_url,method)
+    except Exception as exc:
+        updated=enrich.extract_facts(record,"",record.get("published"))
+        updated["detail_error"]=f"{type(exc).__name__}: {str(exc)[:180]}"
+    updated["detail_attempted_at"]=stamp()
+    return updated
+
+def enrich_articles(state, limit=75):
+    # Backfill existing headline-only entries as well as newly fetched articles.
+    # Enriched cards keep their IDs, so locally saved study progress stays intact.
+    cutoff=(now()-dt.timedelta(hours=20)).isoformat(timespec="seconds")
+    candidates=[a for a in state["articles"] if a.get("detail_status")!="enriched" and a.get("detail_attempted_at", "")<cutoff]
+    candidates.sort(key=lambda a:(not bool(a.get("detail_attempted_at")),a.get("d","")),reverse=True)
+    candidates=candidates[:limit]
+    if not candidates:return
+    updates={}
+    with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+        for record in pool.map(enrich_record,candidates):
+            updates[record["id"]]=record
+    state["articles"]=[updates.get(a["id"],a) for a in state["articles"]]
+    print(f"Detailed cards: {sum(a.get('detail_status')=='enriched' for a in updates.values())}/{len(updates)} processed; {sum(a.get('detail_status')=='headline_only' for a in updates.values())} remain headline-only.")
+
 
 def load_state(path):
     if path.exists():
@@ -312,6 +349,8 @@ def main():
                 m.update(lastError=r["error"],newCount=0)
                 print(f'::warning title={src["id"]} source failed::{r["error"]}')
             results[src["id"]]=r["ok"]
+    if args.mode != "careers":
+        enrich_articles(state)
     for kind,date_field in (("articles","d"),("recruitment","publication_date")):
         state[kind].sort(key=lambda x:x.get(date_field,""),reverse=True)
     state["generatedAt"]=stamp()

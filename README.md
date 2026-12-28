@@ -17,7 +17,7 @@ are preserved. The website does not depend on a local launcher or any paid exter
    - `site/index.html`
    - `site/data/state.json`
    - `site/.nojekyll`
-   - `scripts/update.py`, `scripts/sources.json`, `scripts/test_update.py`
+   - `scripts/update.py`, `scripts/enrich.py`, `scripts/sources.json`, `scripts/test_update.py`
    - `.github/workflows/sebi-desk.yml`
    - `README.md`
    
@@ -54,7 +54,7 @@ permissions and branch rules; grant write access only to this repository as need
 The GitHub runner fetches official HTTPS SEBI, RBI and PIB RSS feeds and listing pages
 (including Hindi PIB, SEBI press releases, circulars, vacancies and results).
 It checks the source domain, parses available official titles, links, dates and short
-feed excerpts, prioritises likely relevant updates heuristically, and deduplicates
+feed excerpts, reads linked official HTML and PDFs (up to five pages per PDF), extracts grounded monetary figures, statutory references, dates, vocabulary and related static GK using rules, prioritises likely relevant updates heuristically, and deduplicates
 by title and canonical URL. RBI official listing pages are fallbacks for the RSS sources.
 No source response can fabricate an examination date or a verified legal interpretation.
 Official websites may reject cloud requests or change formats; these failures are
@@ -67,14 +67,13 @@ fetch the blocked official sources directly. The Load latest updates button read
 latest published JSON. To request an immediate source collection, run the GitHub Actions workflow.
 
 Original static GK, PYQs, curated legal notes, flashcards and practice questions are unchanged.
-Collected entries are link-based official-source updates, not independently verified or
-fully AI-curated exam notes. Check official notices before using dates, limits, exam pattern
+Automatically enriched entries include source-grounded study cards, not independently verified or fully AI-curated exam notes. Headline-only cards remain clearly labelled when documents cannot be read; later current-affairs runs retry them. Existing saved card IDs are preserved. Check official notices before using dates, limits, exam pattern
 or vacancy figures. Your personal notes and study progress continue to be saved in your browser;
 export/import progress to transfer it from an earlier local HTML file.
 
 ## Tests run before delivery
 
-- Eight Python unit tests: RSS, Careers and listing parsing, fallback, failure handling,
+- Fourteen Python unit tests: RSS, Careers and listing parsing, fallback, failure handling,
   URL allowlist, deduplication and persistent JSON.
 - Mocked JavaScript runtime: published JSON loading, source status, preserved embedded content,
   manual reload and duplicate prevention.

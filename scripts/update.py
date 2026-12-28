@@ -321,7 +321,8 @@ def enrich_record(record):
     if record.get("detail_status")=="enriched" and updated.get("detail_status")!="enriched":
         # Keep earlier extracted material if source has temporarily become unreadable.
         # Remove ungrounded old currency artifacts from the previous pattern instead of trusting them.
-        updated=enrich.extract_facts(record,"",record.get("published"))
+        updated=dict(record)
+    updated["detail_version"]=4
     updated["detail_attempted_at"]=stamp()
     return updated
 
@@ -329,7 +330,7 @@ def enrich_articles(state, limit=105):
     # Backfill existing headline-only entries as well as newly fetched articles.
     # Enriched cards keep their IDs, so locally saved study progress stays intact.
     cutoff=(now()-dt.timedelta(hours=20)).isoformat(timespec="seconds")
-    candidates=[a for a in state["articles"] if a.get("detail_version")!=3 or (a.get("detail_status")!="enriched" and a.get("detail_attempted_at", "")<cutoff)]
+    candidates=[a for a in state["articles"] if a.get("detail_version")!=4 or (a.get("detail_status")!="enriched" and a.get("detail_attempted_at", "")<cutoff)]
     candidates.sort(key=lambda a:(not bool(a.get("detail_attempted_at")),a.get("d","")),reverse=True)
     candidates=candidates[:limit]
     if not candidates:return

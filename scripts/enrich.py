@@ -9,6 +9,7 @@ from __future__ import annotations
 import io
 import re
 import urllib.parse as url
+import study
 from lxml import html as lh
 from pypdf import PdfReader
 
@@ -236,5 +237,5 @@ def extract_facts(record, body, parsed_date=None, detail_url=None, method=None):
     a.update(sum=summary, rf=facts, kf=uniq(amounts+rates+deadlines+effective,8), sgk=('Right to Information Act 2005, disclosure exemptions and RTI appeals' if re.search(r'\b(?:RTI Act|Right to Information Act)\b',evidence,re.I) and re.search(r'\bappeal\b',title,re.I) else related_topics(a['c'],title)),
              qt='Regulatory action' if penalty or re.search(r'appeal|adjudication|recovery|settlement order',title,re.I) else 'Numerical figure' if amounts or rates else 'Legal provision' if laws or provisions else 'Institution / concept',
              ec='Automatically extracted facts and study links, not expert-reviewed. Numerical mentions may have different contexts; check applicability, scope and operative dates in the original document.',
-             detail_status='enriched' if content_ok else 'headline_only', detail_url=detail_url or a['u'], detail_method=method or 'headline', detail_version=3)
+             detail_status='enriched' if content_ok else 'headline_only', detail_url=detail_url or a['u'], detail_method=method or 'headline', detail_version=4, study_evidence=study.extract_news(record,body) if content_ok else record.get('study_evidence',''))
     return a

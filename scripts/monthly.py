@@ -2,6 +2,7 @@
 No model/API key required. Ranking and static-topic links are editorial heuristics.
 """
 import json
+import study
 import re
 from collections import Counter, defaultdict
 from datetime import datetime, timedelta, timezone
@@ -103,6 +104,7 @@ def dated(a):
     return value if isinstance(value, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", value) else None
 
 def category(a):
+    if a.get("study",{}).get("category") in CATS: return a["study"]["category"]
     h = a.get("h","").lower()
     src = a.get("s","").lower()
     if "rbi" in src or src.startswith("reserve bank"):
@@ -149,7 +151,7 @@ def rank(a):
 
 def choose(rows):
     ordered = sorted(rows, key=lambda a: (-rank(a), dated(a), a["h"]))
-    useful = [a for a in ordered if not ROUTINE.search(a["h"]) and rank(a) >= 3]
+    useful = [a for a in ordered if not ROUTINE.search(a["h"]) and a.get("study",{}).get("priority") != "LOW" and rank(a) >= 3]
     if not useful:
         return []
     # Reserve some seats across exam-relevant categories; fill by overall ranking.
@@ -274,7 +276,7 @@ def make_pdf(path, month, selected, count, uncertain_count, qs, stamp, month_cur
              p("Provisional: current month, updated automatically." if month_current else "Historical desk coverage; earlier months may be partial.","meta"),
              p(f"Generated {stamp}. Dates use the original desk publication dates, not discovery dates. {uncertain_count} undated discovered entries across the desk are excluded from monthly placement.","small"),
              p("Plan: revise the latest 3 months in detail; cover months 4–6 thoroughly; for months 7–12, revise major regulatory, budget, scheme and report milestones selectively. No official fixed look-back period.","body"),
-             p("Selection method: priority scoring favours substantive regulations, policies, institutions, schemes and reports over repetitive orders and one-off market notices. This is a rule-based source-linked compilation, not independently reviewed exam prediction. Check the linked release for figures, scope and effective dates.","small")]
+             p("Selection method: priority scoring favours substantive regulations, policies, institutions, schemes and reports over repetitive orders and one-off market notices. The explanations are automatically matched to relevant laws and concepts, not independently reviewed exam predictions. Unfamiliar provisions are marked for verification.","small")]
     if count < 20:
         story.append(p("Coverage warning: this month has fewer than 20 dated entries in the existing archive; supplement it with official-source monthly reading.","meta"))
     if not selected:
@@ -287,33 +289,33 @@ def make_pdf(path, month, selected, count, uncertain_count, qs, stamp, month_cur
         story.append(p(CATS[cat], "sub"))
         for a in group:
             n += 1
-            title = clean(a["h"])
-            desc = clean(a.get("sum"))
-            # The existing desk may hold an extracted, clipped official excerpt. Do not imply it is a full explanation.
-            if desc.lower().startswith("official update:"):
-                desc = desc[len("Official update:"):].strip()
-                if desc.rstrip(".") == title.rstrip("."):
-                    desc = ""
-                elif "Official excerpt:" in desc:
-                    desc = desc.split("Official excerpt:",1)[1].strip()
-            if desc.lower() == title.lower(): desc = ""
-            desc = desc[:320].rsplit(" ",1)[0]+"…" if len(desc)>320 else desc
+            card = a.get("study",{})
+            title = card.get("headline") or clean(a["h"])
+            desc = clean(card.get("brief"))
             block = [p(f"{n}. {title}","head"),
-                     p(f"{dated(a)}  |  {a.get('s','Source')}  |  {'Priority topic' if rank(a)>=9 else 'Review topic'}","meta")]
+                     p(f"{dated(a)}  |  {'Priority topic' if rank(a)>=9 else 'Review topic'}","meta")]
             if desc:
-                block.append(p("Desk brief: "+desc))
+                block.append(p("What happened: "+desc))
             else:
-                block.append(p("Read the linked release to establish the key facts; no substantive summary is available.","small"))
-            block.append(p("Revise: "+clean(a.get("sgk") or a.get("qt") or CATS[cat]),"small"))
-            block.append(link("Read original source",a["u"]))
-            block.append(Spacer(1,5))
-            story.append(KeepTogether(block))
+                block.append(p("The headline establishes the update; detailed event facts are not yet available.","small"))
+            notes=card.get("notes",[])
+            if notes:
+                block.append(p("Related static GK & legal provisions","meta"))
+                first=notes[0]
+                block.extend([p(first["title"],"head"),p(first["meaning"]),p(first["exam"])])
+                story.append(KeepTogether(block))
+                for item in notes[1:]:
+                    story.append(KeepTogether([p(item["title"],"head"),p(item["meaning"]),p(item["exam"])]))
+            else:
+                block.append(p("Topic-specific explanation not yet available; no unrelated facts inserted.","small"))
+                story.append(KeepTogether(block))
+            story.append(Spacer(1,8))
     if qs:
         story.extend([PageBreak(),p("Related static GK — active recall","title"),
                       p("Answer the following without looking at the key. These questions are linked to selected topics or their exam-relevant background, not claims that SEBI will repeat them.")])
         for i,q in enumerate(qs,1):
             story.append(KeepTogether([p(f"{i}. {q['question']}","head"),p("Linked topic: "+q["context"],"small")]))
-        story.extend([PageBreak(),p("Answer key","title"),p("Answers are drawn from the existing static GK library; verify laws and time-sensitive facts against official materials.","small")])
+        story.extend([PageBreak(),p("Answer key","title"),p("Answers use topic-linked study notes and explain the underlying concept. Check time-sensitive rules and legal provisions before relying on them.","small")])
         for i,q in enumerate(qs,1):
             story.append(KeepTogether([p(f"{i}. {q['answer']}"), p(q["pyq"],"small")] if q["pyq"] else [p(f"{i}. {q['answer']}")]))
     def footer(canvas, doc):
@@ -328,6 +330,23 @@ def make_pdf(path, month, selected, count, uncertain_count, qs, stamp, month_cur
                             title=f"SEBI Grade A {label} Monthly Compilation",author="SEBI Intelligence Desk")
     doc.build(story, onFirstPage=footer,onLaterPages=footer)
 
+def study_questions(selected):
+    """Active recall questions use the same two-part explanations as the cards."""
+    seen=set()
+    result=[]
+    for round_idx in range(4):
+        for a in selected:
+            card=a.get("study",{})
+            notes=[n for n in card.get("notes",[]) if n.get("id")!="unmapped-provision"]
+            if round_idx>=len(notes):continue
+            n=notes[round_idx]
+            if n["id"] in seen:continue
+            seen.add(n["id"])
+            q=("Explain the purpose and exam-relevant scope of "+n["title"]+".")
+            result.append({"question":q,"answer":n["meaning"]+" "+n["exam"],"context":card.get("headline",a["h"]),"pyq":""})
+            if len(result)>=22:return result
+    return result
+
 def main():
     html = (ROOT/"site/index.html").read_text(encoding="utf-8")
     match = re.search(r"window\.__SEBI_DATA__\s*=\s*(\{[^\n]+\});",html)
@@ -339,6 +358,7 @@ def main():
     current = now.strftime("%Y-%m")
     archive = defaultdict(list)
     articles = collect(seed["articles"],live["articles"])
+    articles = [{**a,"study":study.annotate(a,seed["staticGk"])} for a in articles]
     uncertain = sum(1 for a in live["articles"] if not dated(a))
     for a in articles:
         month = dated(a)[:7]
@@ -351,7 +371,7 @@ def main():
     manifest = []
     for month, rows in sorted(archive.items(), reverse=True):
         selected = choose(rows)
-        qs = questions(selected,seed["staticGk"])
+        qs = study_questions(selected)
         file = f"SEBI_Grade_A_{month}.pdf"
         make_pdf(target/file,month,selected,len(rows),uncertain,qs,stamp,month==current)
         counts = Counter(category(a) for a in selected)

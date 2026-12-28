@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>SEBI 2027 Intelligence Desk</title>
+  <script src="./data/study.js"></script>
   <style>
 *{box-sizing:border-box}html{font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;line-height:1.5}body,h1,h2,h3,h4,p,ul,ol{margin:0}h1,h2,h3,h4{font-size:inherit;font-weight:inherit}ul,ol{padding:0;list-style:none}button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer;border:0;background:none}button:disabled{cursor:not-allowed;opacity:.6}a{color:inherit;text-decoration:none}table{border-collapse:collapse}svg{display:block;max-width:100%}input,select{min-width:0}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--primary);outline-offset:2px}[hidden]{display:none!important}
 :root{--background:#f7f8fa;--foreground:#1d2939;--sidebar:#fff;--card:#fff;--border:#d9e1e9;--content:#edf2f7;--primary:#104b80;--primary-foreground:#fff;--muted-foreground:#64748b;--link:#155c9e;--success:#14734e;--warning:#9c6712;--error:#b42318;--placeholder:#8895a7}
@@ -570,42 +571,34 @@
       }
 
       function renderArticleCards(list, preferHindi = false) {
-        if (!list.length) {
-          return `<div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-8 text-center text-sm text-[var(--muted-foreground)]">No briefs match the selected filters.</div>`;
-        }
-        return `<div class="space-y-4">` + list.map(a => {
-          const isSaved = Boolean(state.bookmarks["ART:" + a.id]);
-          const isMast = Boolean(state.mastered["ART:" + a.id]);
-          const note = state.notes["ART:" + a.id] || "";
-          const rf = parseArr(a.rf);
-          const figs = parseArr(a.kf);
+        if (!list.length) return '<div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-8 text-center text-sm text-[var(--muted-foreground)]">No briefs match the selected filters.</div>';
+        return '<div class="space-y-4">' + list.map(a => {
+          const isSaved=Boolean(state.bookmarks["ART:"+a.id]), isMast=Boolean(state.mastered["ART:"+a.id]), note=state.notes["ART:"+a.id]||"";
+          const study=a.study||{}, notes=Array.isArray(study.notes)?study.notes:[];
+          const title=preferHindi&&a.hi?a.hi:(study.headline||a.h);
+          const summary=study.brief||"";
+          const related=notes.length?'<div class="rounded-lg border border-[var(--success)]/20 bg-[var(--success)]/10 px-3 py-3 space-y-3"><h4 class="text-sm font-semibold text-[var(--success)]">Related static GK &amp; legal provisions</h4>'+notes.map(n=>'<div class="space-y-1"><h5 class="text-sm font-semibold">'+esc(n.title)+'</h5><p class="text-sm leading-relaxed">'+esc(n.meaning)+'</p><p class="text-sm leading-relaxed">'+esc(n.exam)+'</p></div>').join("")+'</div>':'<div class="rounded border border-[var(--border)] px-3 py-2 text-sm"><strong>Related static GK:</strong> A topic-specific explanation is not yet available. No unrelated static facts have been attached; revise this entry once its context is established.</div>';
           return `<article class="print-card rounded-lg border border-[var(--border)] bg-[var(--card)] p-4 sm:p-5 space-y-2.5">
-            <div class="flex flex-wrap items-center gap-2 text-xs">
-              ${prioBadge(a.p)}
-              ${a.auto ? `<span class="auto-badge">${a.detail_status==="enriched"?"Official document read · auto brief":a.detail_status==="headline_only"?"Headline / feed only · source not fully readable":"Official source · pending detail extraction"}</span>` : ""}
+            <div class="flex flex-wrap items-center gap-2 text-xs">${prioBadge(a.p)}
               <span class="px-2 py-0.5 rounded bg-[var(--content)] font-medium">${esc(a.sc)}</span>
               <span class="px-2 py-0.5 rounded border border-[var(--border)] font-mono text-[var(--muted-foreground)]">Q: ${esc(a.qt)}</span>
               <span class="font-mono text-[var(--muted-foreground)]">${fmtDate(a.d)}${a.auto&&!a.published?" · discovered":""}</span>
             </div>
-            <h3 class="text-lg font-semibold leading-snug">${esc(preferHindi && a.hi ? a.hi : a.h)}</h3>
-            ${(preferHindi || a.l === "bilingual") && a.hi && !preferHindi ? `<p class="text-xs text-[var(--muted-foreground)]">${esc(a.hi)}</p>` : ""}
-            ${state.readingMode !== "RAPID" ? `<p class="text-sm leading-relaxed text-[var(--foreground)]/90">${esc(preferHindi && a.shi ? a.shi : a.sum)}</p>` : ""}
-            ${a.shi && !preferHindi && state.readingMode !== "RAPID" ? `<p class="text-xs bg-[var(--content)] rounded px-3 py-2 text-[var(--muted-foreground)]"><strong class="text-[var(--foreground)]">हिन्दी सार:</strong> ${esc(a.shi)}</p>` : ""}
-            ${rf.length ? `<ul class="space-y-1 text-xs sm:text-sm">${rf.map(f => `<li class="flex gap-2"><span class="text-[var(--primary)] font-bold">•</span><span>${esc(f)}</span></li>`).join("")}</ul>` : ""}
-            ${figs.length ? `<div class="flex flex-wrap gap-1.5 text-xs">${figs.map(f => `<span class="px-2 py-0.5 rounded bg-[var(--primary)]/10 text-[var(--primary)] font-mono">${esc(f)}</span>`).join("")}</div>` : ""}
-            ${state.readingMode !== "RAPID" && a.sgk ? `<div class="rounded bg-[var(--success)]/10 border border-[var(--success)]/20 px-3 py-2 text-xs"><strong class="text-[var(--success)]">Related Static GK:</strong> ${esc(a.sgk)}</div>` : ""}
-            ${state.readingMode === "EXPANDED" && a.ec ? `<p class="text-xs border-t border-[var(--border)] pt-2 text-[var(--muted-foreground)]"><strong class="text-[var(--foreground)]">Context:</strong> ${esc(a.ec)}</p>` : ""}
-            ${note ? `<p class="text-xs border-l-2 border-[var(--primary)] pl-2.5 text-[var(--muted-foreground)]"><strong class="text-[var(--foreground)]">My Note:</strong> ${esc(note)}</p>` : ""}
+            <h3 class="text-lg font-semibold leading-snug">${esc(title)}</h3>
+            ${(preferHindi||a.l==="bilingual")&&a.hi&&!preferHindi?'<p class="text-xs text-[var(--muted-foreground)]">'+esc(a.hi)+'</p>':""}
+            ${summary?'<div class="space-y-1"><h4 class="text-sm font-semibold">What happened</h4><p class="text-sm leading-relaxed">'+esc(summary)+'</p></div>':'<p class="text-xs text-[var(--muted-foreground)]">The available headline establishes the update; detailed event facts are not yet available.</p>'}
+            ${preferHindi&&a.shi?'<p class="text-sm leading-relaxed">'+esc(a.shi)+'</p>':""}
+            ${related}
+            ${note?'<p class="text-xs border-l-2 border-[var(--primary)] pl-2.5 text-[var(--muted-foreground)]"><strong>My Note:</strong> '+esc(note)+'</p>':""}
             <div class="no-print flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--border)] text-xs">
               <div class="flex items-center gap-3 flex-wrap">
-                <a href="${safeUrl(a.u)}" target="_blank" rel="noopener noreferrer" class="text-[var(--link)] hover:underline font-medium">${esc(a.s)} ↗</a>${a.detail_status==="enriched"&&a.detail_url&&a.detail_url!==a.u?`<a href="${safeUrl(a.detail_url)}" target="_blank" rel="noopener noreferrer" class="text-[var(--link)] hover:underline font-medium">Official document ↗</a>`:""}
-                <button data-bm-art="${esc(a.id)}" class="px-2 py-1 rounded border border-[var(--border)] ${isSaved ? "bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]" : "hover:bg-[var(--content)]"}">${isSaved ? "Saved" : "Save"}</button>
-                <button data-note-art="${esc(a.id)}" class="px-2 py-1 rounded border border-[var(--border)] hover:bg-[var(--content)]">${note ? "Edit Note" : "Add Note"}</button>
+                <button data-bm-art="${esc(a.id)}" class="px-2 py-1 rounded border border-[var(--border)] ${isSaved?"bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]":"hover:bg-[var(--content)]"}">${isSaved?"Saved":"Save"}</button>
+                <button data-note-art="${esc(a.id)}" class="px-2 py-1 rounded border border-[var(--border)] hover:bg-[var(--content)]">${note?"Edit Note":"Add Note"}</button>
               </div>
-              <button data-mast-art="${esc(a.id)}" class="px-2.5 py-1 rounded border font-medium ${isMast ? "bg-[var(--success)]/15 border-[var(--success)] text-[var(--success)]" : "border-[var(--border)] hover:bg-[var(--content)]"}">${isMast ? "✓ Mastered" : "Mark Mastered"}</button>
+              <button data-mast-art="${esc(a.id)}" class="px-2.5 py-1 rounded border font-medium ${isMast?"bg-[var(--success)]/15 border-[var(--success)] text-[var(--success)]":"border-[var(--border)] hover:bg-[var(--content)]"}">${isMast?"✓ Mastered":"Mark Mastered"}</button>
             </div>
           </article>`;
-        }).join("") + `</div>`;
+        }).join("")+'</div>';
       }
 
       function bindArticleActions() {
@@ -1310,7 +1303,7 @@
         }
       }
       function viewMonthly() {
-        const head = headerBlock("Exam revision", "Monthly Compilations", "Download focused monthly PDFs: selected current affairs, related static GK questions, answer key and original source links.");
+        const head = headerBlock("Exam revision", "Monthly Compilations", "Download focused monthly PDFs: selected current affairs, explained legal provisions and static GK, practice questions and answer key.");
         const info = '<section class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-4 mb-4"><h2 class="text-base font-semibold mb-1">Recommended look-back</h2><p class="text-sm">Latest 3 months: study in detail. Months 4–6: cover thoroughly. Months 7–12: revise major developments selectively. This is a preparation recommendation based on memory-based Phase I papers; SEBI does not prescribe a fixed current-affairs window.</p><p class="text-xs mt-2 text-[var(--muted-foreground)]">Current month updates automatically. Historical PDFs reflect available dated desk records, not complete backfill.</p></section>';
         let result = monthlyData ? '<div class="flex flex-wrap justify-between items-center mb-3 gap-2"><p class="text-xs text-[var(--muted-foreground)]">Generated '+esc(new Date(monthlyData.generatedAt).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"}))+' IST · '+esc(String(monthlyData.undatedExcluded||0))+' undated entries excluded</p><button id="monthly-reload" class="rounded border px-3 py-1 text-sm">Reload list</button></div>' : "";
         if (monthlyFailure) result += '<div class="rounded border p-4 mb-4 text-sm">'+esc(monthlyFailure)+' <button id="monthly-reload" class="underline">Retry</button></div>';
@@ -1333,10 +1326,10 @@
         switch (state.view) {
           case "dashboard": html = viewDashboard(); break;
           case "live-updates": html = viewLiveUpdates(); break;
-          case "todays-gk": html = viewArticles({ eyebrow: "Daily Current Affairs", title: "Today's GK & High-Priority Briefs", desc: "Factual, exam-oriented current affairs exclusively for SEBI Grade A 2027. Switch Rapid / Standard / Expanded anytime." }); break;
+          case "todays-gk": html = viewArticles({ eyebrow: "Daily Current Affairs", title: "Today's GK & High-Priority Briefs", desc: "Current affairs, relevant statutory provisions and explained static GK for SEBI Grade A 2027. Notes are matched automatically; unfamiliar provisions may await verification." }); break;
           case "hindi-news": html = viewArticles({ eyebrow: "हिन्दी समाचार कक्ष", title: "Hindi Current Affairs & Official Summaries", desc: "Bilingual summaries and copyright-safe links to reliable Hindi outlets.", hi: true }); break;
           case "monthly": html = viewMonthly(); break;
-          case "archive": html = viewArticles({ eyebrow: "6-Month Backlog Tracker", title: "Historical Current Affairs Archive", desc: "Month-wise coverage labels honestly reflect available briefs.", month: true }); break;
+          case "archive": html = viewArticles({ eyebrow: "6-Month Backlog Tracker", title: "Historical Current Affairs Archive", desc: "Month-wise coverage reflects the available briefs. Each card includes topic-linked static explanations.", month: true }); break;
           case "sebi-desk": html = viewSebiDesk(); break;
           case "financial": html = viewArticles({ eyebrow: "SEBI-Relevant Scope Only", title: "Financial & Economic Awareness", desc: "RBI MPC, monetary policy tools, banking products, and sister regulators.", cat: "cat-rbi-banking" }); break;
           case "general": html = viewArticles({ eyebrow: "40% of Sampled GA PYQs", title: "General Current Affairs", desc: "National, international, awards, sports, sci-tech, culture & important days.", cat: "cat-general" }); break;
@@ -1536,6 +1529,14 @@
       // Portable HTML update integration. No local server or external libraries.
       const isHindiPib = x => /\bpib\b|pib\.gov\.in/i.test(String(x?.s||"")+" "+String(x?.u||""))&&(/hindi/i.test(String(x?.s||""))||x?.l==="hi"||/[\u0900-\u097f]/.test(x?.h||""));
       const seedArticles = D.articles.filter(x=>!isHindiPib(x)), seedRecruitment = D.recruitment.slice();
+      let studyIndex=window.__SEBI_STUDY__?.format==="SEBI_STUDY_V1"?window.__SEBI_STUDY__.articles:{};
+      function applyStudy(a) {
+        const s=studyIndex?.[a.id];
+        if (!s) return {...a,study:null,sgk:"",sc:CAT_NAMES[a.c]||"General Affairs"};
+        return {...a,h:s.headline||a.h,c:s.category||a.c,sc:s.categoryLabel||a.sc,p:s.priority||a.p,
+          qt:s.questionType||a.qt,sgk:(s.notes||[]).map(n=>n.title).join(", "),study:s};
+      }
+
       const FEEDS = [{"id":"sebi","label":"SEBI official RSS","type":"rss","url":"https://www.sebi.gov.in/sebirss.xml"},{"id":"sebi_press","label":"SEBI press releases","type":"listing","url":"https://www.sebi.gov.in/sebiweb/home/HomeAction.do?doListing=yes&sid=6&ssid=23"},{"id":"sebi_circular","label":"SEBI circulars","type":"listing","url":"https://www.sebi.gov.in/sebiweb/home/HomeAction.do?doListing=yes&sid=1&smid=0SEBI&ssid=7"},{"id":"rbi_press","label":"RBI press releases","type":"rss","url":"https://rbi.org.in/pressreleases_rss.xml","alternates":[{"type":"listing","url":"https://rbi.org.in/scriptS/BS_PressReleaseDisplay.aspx"}]},{"id":"rbi_notices","label":"RBI notifications","type":"rss","url":"https://rbi.org.in/notifications_rss.xml","alternates":[{"type":"listing","url":"https://www.rbi.org.in/scripts/BS_CircularIndexDisplay.aspx"}]},{"id":"pib","label":"PIB English RSS","type":"rss","url":"https://pib.gov.in/RssMain.aspx?ModId=6&Lang=1&Regid=6","alternates":[{"type":"pib_listing","url":"https://www.pib.gov.in/AllRelease.aspx?MenuId=286&lang=1&reg=6"}]},{"id":"careers","label":"SEBI Careers vacancies","type":"career","url":"https://www.sebi.gov.in/sebiweb/about/AboutAction.do?doVacancies=yes"},{"id":"results","label":"SEBI Careers results","type":"career","url":"https://www.sebi.gov.in/sebiweb/about/AboutAction.do?doResults=yes"}];
       const hostedMode=location.protocol==="https:"||location.protocol==="http:";
       const actionsURL="https://github.com/arnavsinha6868-tech/sebi-intel-desk/actions/workflows/sebi-desk.yml";
@@ -1650,7 +1651,7 @@
         return out;
       }
       function applyLive(){
-        D.articles=uniqueRecords("articles",seedArticles,live.articles,publishedArticles).sort((a,b)=>(b.d||"").localeCompare(a.d||""));
+        D.articles=uniqueRecords("articles",seedArticles,live.articles,publishedArticles).map(applyStudy).sort((a,b)=>(b.d||"").localeCompare(a.d||""));
         D.recruitment=uniqueRecords("recruitment",seedRecruitment,live.recruitment,publishedRecruitment).sort((a,b)=>(b.publication_date||"").localeCompare(a.publication_date||""));
       }
       const childText=(node,...names)=>{
@@ -1756,6 +1757,7 @@
           const response=await fetch("./data/state.json",{cache:"no-store",signal:AbortSignal.timeout(15000)});
           if(!response.ok)throw Error("Published data returned HTTP "+response.status);
           const data=await response.json();
+          try { const notesResponse=await fetch("./data/study.json",{cache:"no-store",signal:AbortSignal.timeout(15000)}); if(notesResponse.ok){ const notesData=await notesResponse.json(); if(notesData.format==="SEBI_STUDY_V1"&&notesData.articles)studyIndex=notesData.articles; } } catch (_) { /* Initial generated notes remain available. */ }
           if(data.format!=="SEBI_GITHUB_DATA_V1"||!Array.isArray(data.articles)||!Array.isArray(data.recruitment)||!data.sources||typeof data.sources!=="object")throw Error("Published data format invalid");
           const changed=!publishedState||publishedState.generatedAt!==data.generatedAt;
           publishedState=data;
@@ -1831,7 +1833,7 @@
         el("btn-json-paste").onclick=()=>applyJSON(el("json-paste").value);
         el("btn-json-file").onclick=()=>el("json-file").click();
         el("json-file").onchange=async e=>{const f=e.target.files[0];if(f){if(f.size>12e6){message="JSON too large";render();return;}await applyJSON(await f.text());}};
-        el("btn-export-updates").onclick=()=>downloadJSON({format:"SEBI27-updates-v2",articles:D.articles.filter(x=>!seedArticles.includes(x)),recruitment:D.recruitment.filter(x=>!seedRecruitment.includes(x))},"sebi-updates-"+today()+".json");
+        el("btn-export-updates").onclick=()=>downloadJSON({format:"SEBI27-updates-v2",articles:D.articles.filter(x=>!seedArticles.some(s=>s.id===x.id)),recruitment:D.recruitment.filter(x=>!seedRecruitment.includes(x))},"sebi-updates-"+today()+".json");
         el("btn-copy-prompt").onclick=async()=>{
           const prompt="Research official SEBI, RBI and PIB developments relevant to SEBI Grade A Legal 2027 since "+(live.articles.map(a=>a.published).filter(Boolean).sort().at(-1)||"2026-12-28")+". Also check SEBI Careers vacancies/results. Return only valid JSON (no Markdown), format: {\"articles\":[{\"title\":\"official headline\",\"date\":\"YYYY-MM-DD\",\"url\":\"exact official source URL\",\"summary\":\"short exam-focused factual summary\",\"source\":\"SEBI/RBI/PIB\"}],\"recruitment\":[{\"title\":\"official Grade A listing title\",\"publication_date\":\"YYYY-MM-DD\",\"official_url\":\"exact SEBI notice URL\"}]}. Use only confirmed facts and exact links to sebi.gov.in, rbi.org.in, or pib.gov.in. If nothing is available, return empty arrays. Do not fabricate dates, statistics or notices.";
           try{await navigator.clipboard.writeText(prompt);message="Prompt copied. Paste it into ChatGPT and import the resulting JSON.";}catch{window.prompt("Copy this prompt and use it in ChatGPT:",prompt);message="Copy the prompt and import the resulting JSON.";}updateChrome();

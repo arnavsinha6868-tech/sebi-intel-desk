@@ -75,8 +75,10 @@ jobs:
             git commit -m "Refresh official SEBI desk sources"
             git push origin "HEAD:$DEFAULT_BRANCH"
           fi
-      - name: Build monthly revision PDFs
-        run: python scripts/monthly.py
+      - name: Build explained study cards and monthly revision PDFs
+        run: |
+          python scripts/study.py
+          python scripts/monthly.py
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
       - name: Upload static site

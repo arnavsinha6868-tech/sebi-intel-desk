@@ -1,0 +1,80 @@
+name: Refresh and publish SEBI Desk
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'site/index.html'
+      - 'scripts/**'
+      - '.github/workflows/sebi-desk.yml'
+  schedule:
+    # UTC: 01:30 / 07:30 = 07:00 / 13:00 IST
+    - cron: '30 1,7 * * *'
+    # UTC: 02:30 / 06:30 / 10:30 / 18:30 / 22:30 = 08:00 / 12:00 / 16:00 / 00:00 / 04:00 IST
+    - cron: '30 2,6,10,18,22 * * *'
+    # UTC: 14:30 = 20:00 IST, check both sets together
+    - cron: '30 14 * * *'
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: sebi-desk-publish
+  cancel-in-progress: false
+
+jobs:
+  update-and-publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Check out latest default branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 0
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Test parsers and deduplication
+        run: python -m unittest discover -s scripts -p 'test_*.py' -v
+      - name: Collect official updates
+        env:
+          SCHEDULE: ${{ github.event.schedule }}
+        shell: bash
+        run: |
+          mode=all
+          if [[ "$GITHUB_EVENT_NAME" == "schedule" ]]; then
+            case "$SCHEDULE" in
+              '30 1,7 * * *') mode=current ;;
+              '30 2,6,10,18,22 * * *') mode=careers ;;
+            esac
+          fi
+          python scripts/update.py --mode "$mode"
+      - name: Persist data in repository history
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add site/data/state.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Refresh official SEBI desk sources"
+            git push origin "HEAD:$DEFAULT_BRANCH"
+          fi
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+      - name: Upload static site
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - name: Publish website
+        id: deployment
+        uses: actions/deploy-pages@v4

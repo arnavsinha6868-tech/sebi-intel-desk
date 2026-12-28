@@ -1,0 +1,11 @@
+[
+ {"id":"sebi","label":"SEBI official RSS","type":"rss","url":"https://www.sebi.gov.in/sebirss.xml"},
+ {"id":"sebi_press","label":"SEBI press releases","type":"listing","url":"https://www.sebi.gov.in/sebiweb/home/HomeAction.do?doListing=yes&sid=6&ssid=23"},
+ {"id":"sebi_circular","label":"SEBI circulars","type":"listing","url":"https://www.sebi.gov.in/sebiweb/home/HomeAction.do?doListing=yes&sid=1&smid=0SEBI&ssid=7"},
+ {"id":"rbi_press","label":"RBI press releases","type":"rss","url":"https://rbi.org.in/pressreleases_rss.xml","alternates":[{"type":"listing","url":"https://rbi.org.in/scriptS/BS_PressReleaseDisplay.aspx"}]},
+ {"id":"rbi_notices","label":"RBI notifications","type":"rss","url":"https://rbi.org.in/notifications_rss.xml","alternates":[{"type":"listing","url":"https://www.rbi.org.in/scripts/BS_CircularIndexDisplay.aspx"}]},
+ {"id":"pib","label":"PIB English RSS","type":"rss","url":"https://pib.gov.in/RssMain.aspx?ModId=6&Lang=1&Regid=1"},
+ {"id":"pib_hi","label":"PIB Hindi RSS","type":"rss","url":"https://pib.gov.in/RssMain.aspx?ModId=6&Lang=2&Regid=1"},
+ {"id":"careers","label":"SEBI Careers vacancies","type":"career","url":"https://www.sebi.gov.in/sebiweb/about/AboutAction.do?doVacancies=yes"},
+ {"id":"results","label":"SEBI Careers results","type":"career","url":"https://www.sebi.gov.in/sebiweb/about/AboutAction.do?doResults=yes"}
+]

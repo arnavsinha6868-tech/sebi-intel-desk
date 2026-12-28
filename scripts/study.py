@@ -16,7 +16,8 @@ CATEGORIES = {"cat-sebi":"SEBI & Capital Markets", "cat-rbi-banking":"RBI, Banki
 GENERIC = {"sebi-act","rbi","sebi-market","general-policy","gen-foreign","gen-polity","gen-public","gen-science"}
 # Section numbers must be linked to the correct Act, not merely matched numerically.
 BR_IDS = {"br35a","br56","br47a","br46","br36"}
-SEBI_SECTION_IDS = {"sebi-11","sebi-11b","sebi-11c","sebi-15t","sebi-15z","sebi-28a","sebi-24"}
+SEBI_SECTION_IDS = {"sebi-11","sebi-11b","sebi-11c","sebi-15t","sebi-15z","sebi-28a","sebi-24","sebi-12"}
+OTHER_LEGAL_IDS = {"companies-212","companies-2-87","companies-8","companies-2-78","sebi-reit-exit","sebi-invit-exit","digilocker-9a","sebi-settle25","tax-285ba","sebi-dt9c"}
 DATE = r"(?:\d{1,2}\s+(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+20\d{2}|(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+\d{1,2},?\s+20\d{2})"
 AMOUNT = r"(?:₹\s*|Rs\.?\s*|INR\s*)\d[\d,]*(?:\.\d+)?(?:\s*(?:crores?|lakhs?|million|billion))?"
 ROUTINE = re.compile(r"\b(?:appeal no\b|recovery certificate|remittance|attachment|release order|completion order|adjudication order|settlement order|monetary penalty|extension of period|conviction by the special court)\b",re.I)
@@ -77,6 +78,11 @@ def match_topics(a, static):
         k=r["id"]
         if k in BR_IDS and not (br_context or (k=="br36" and inst=="rbi" and r["pattern"].search(h))):continue
         if k=="companies-212" and not re.search(r"companies act|serious fraud investigation office|\bsfio\b",combined,re.I):continue
+        if k in {"companies-8","companies-2-78"} and not re.search(r"companies act|\bnpci\b",combined,re.I):continue
+        if k=="digilocker-9a" and not re.search(r"digi.?locker|digital locker",combined,re.I):continue
+        if k=="sebi-settle25" and not re.search(r"settlement",combined,re.I):continue
+        if k=="sebi-dt9c" and not re.search(r"debenture trustee",combined,re.I):continue
+        if k=="tax-285ba" and not re.search(r"income.tax|fatca|reportable account",combined,re.I):continue
         if k=="companies-2-87" and not re.search(r"companies act|subsidiaries? of market infrastructure",combined,re.I):continue
         if k=="sebi-reit-exit" and not re.search(r"\breits?\b",h,re.I):continue
         if k=="sebi-invit-exit" and not re.search(r"\binvits?\b",h,re.I):continue
@@ -89,7 +95,7 @@ def match_topics(a, static):
         on_summary=bool(r["pattern"].search(summary+" "+ev))
         if not on_title and not on_summary:continue
         score=(12 if on_title else 5)
-        if k in BR_IDS or k in SEBI_SECTION_IDS or k.startswith("rbi-45") or k in {"companies-212","companies-2-87","sebi-reit-exit","sebi-invit-exit"}: score+=12
+        if k in BR_IDS or k in SEBI_SECTION_IDS or k.startswith("rbi-45") or k in OTHER_LEGAL_IDS: score+=12
         if k in GENERIC: score-=7
         if k in {"sebi-ipo","sebi-reit","sebi-invit","rbi-arc","gen-ip","gen-tm","gen-gi","gen-design","rbi-mpc","rbi-cic","econ-iip","gov-jal","gov-naps","gov-namaste","gov-prashad","gov-nagar","gov-library"}:score+=3
         if inst and r["cat"]==("cat-sebi" if inst=="sebi" else "cat-rbi-banking"):score+=2
@@ -131,6 +137,8 @@ def news_brief(a):
     prid=parse_qs(urlsplit(u).query)
     if institution(a)=="rbi" and (prid.get("prid")==["64262"] or (a.get("d")=="2026-12-28" and "innovative co-operative urban bank" in h.lower() and "extension of period" in h.lower())):
         return "RBI extended the existing restrictions on Innovative Co-operative Urban Bank, New Delhi, by three months, from 4 January to 4 April 2027, subject to review. The earlier directions remain in force; extension does not mean RBI is satisfied with the bank's financial position."
+    if "npci operates upi" in h.lower():
+        return "NPCI was incorporated in 2008 as a not-for-profit company under the then Companies Act framework. It operates retail payment systems including UPI, IMPS and RuPay. The current equivalent not-for-profit company framework is Section 8 of the Companies Act, 2013."
     if e:return e
     if "key decisions taken in the sebi board meeting dated 22nd december, 2026" in h.lower():
         return "At its 216th meeting on 22 December 2026, SEBI approved amendments to the ICDR Regulations, 2018 to revise the SME IPO framework. The objective is to improve access to capital and market liquidity while retaining investor safeguards. Board approval and the effective date of notified regulations are distinct."
@@ -191,21 +199,21 @@ def annotate(a, static):
     elif ROUTINE.search(h):prio="MODERATE"
     elif re.search(r"\b(?:board meeting|master circular|monetary policy|union budget|economic survey|regulations?|amendment directions)\b",h,re.I) and inst:prio="VERY_HIGH"
     notes=[{k:x[k] for k in ("id","title","meaning","exam")} for x in selected]
-    legal=any(x["id"] in BR_IDS|SEBI_SECTION_IDS or x["id"].startswith("rbi-45") or x["id"] in {"companies-212","companies-2-87","sebi-reit-exit","sebi-invit-exit"} for x in selected)
+    legal=any(x["id"] in BR_IDS|SEBI_SECTION_IDS or x["id"].startswith("rbi-45") or x["id"] in OTHER_LEGAL_IDS for x in selected)
     # Do not attach a made-up definition to an unmapped novel legal reference.
     brief=news_brief(a)
     ref_text=h+" "+brief
     # Match actual cited sections/regulations rather than unrelated years/identifiers.
-    specific_sections=re.findall(r"\b(?:section|regulation|rule)\s+\d+[A-Za-z]?(?:\s*\([0-9A-Za-z]+\))*",ref_text,re.I)
+    specific_sections=re.findall(r"\b(?:section|regulation|rule)\s+\d+[A-Za-z]*(?:\s*\([0-9A-Za-z]+\))*",ref_text,re.I)
     known_ids={x["id"] for x in selected}
     resolved={"br35a":"35a","br56":"56","br46":"46","br47a":"47a","br36":"36",
               "sebi-11":"11","sebi-11b":"11b","sebi-11c":"11c","sebi-15t":"15t","sebi-15z":"15z",
-              "sebi-28a":"28a","sebi-24":"24","rbi-45zl":"45zl","rbi-45zb":"45zb",
-              "companies-212":"212","companies-2-87":"2","sebi-reit-exit":"22","sebi-invit-exit":"22"}
+              "sebi-28a":"28a","sebi-24":"24","sebi-12":"12","rbi-45zl":"45zl","rbi-45zb":"45zb",
+              "companies-212":"212","companies-2-87":"2","sebi-reit-exit":"22","sebi-invit-exit":"22","companies-8":"8","companies-2-78":"2","digilocker-9a":"9a","sebi-settle25":"25","tax-285ba":"285ba","sebi-dt9c":"9c"}
     covered={resolved[k] for k in known_ids if k in resolved}
     unresolved=[]
     for r in specific_sections:
-        num=re.search(r"\d+[A-Za-z]?",r).group(0).lower()
+        num=re.search(r"\d+[A-Za-z]*",r).group(0).lower()
         if num not in covered:unresolved.append(r)
     if unresolved:
         notes.append({"id":"unmapped-provision","title":"Provision requiring verification",

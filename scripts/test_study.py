@@ -11,6 +11,10 @@ class StudyTests(unittest.TestCase):
         self.assertEqual({n["id"] for n in card["notes"]},{"br35a","br56"})
         self.assertTrue(all(len(n["meaning"].split())>8 and len(n["exam"].split())>8 for n in card["notes"]))
         self.assertNotIn("UNESCO",str(card["notes"]))
+    def test_multiletter_section(self):
+        card=study.annotate({"h":"Minutes of the Monetary Policy Committee meeting under Section 45ZL of the RBI Act, 1934","s":"RBI Official"},[])
+        self.assertIn("rbi-45zl",[n["id"] for n in card["notes"]])
+        self.assertNotIn("unmapped-provision",[n["id"] for n in card["notes"]])
     def test_future_extension(self):
         article={"h":"Directions under Section 35 A read with Section 56 of the Banking Regulation Act, 1949 — Test bank — Extension of Period","s":"RBI notifications","u":"https://rbi.org.in/example"}
         body="In exercise of powers the Reserve Bank hereby extends the Directive for a further period of 03 months from close of business on January 04, 2027, to close of business on April 04, 2027, subject to review."

@@ -42,8 +42,12 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Install official document parsing dependencies
-        run: python -m pip install "pypdf>=6,<7" "lxml>=5,<7"
+      - name: Install document parsing and PDF dependencies
+        run: |
+          python -m pip install "pypdf>=6,<7" "lxml>=5,<7" "reportlab>=4,<5"
+          if [[ ! -f /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf ]]; then
+            sudo apt-get update && sudo apt-get install -y fonts-dejavu-core
+          fi
       - name: Test parsers and deduplication
         run: python -m unittest discover -s scripts -p 'test_*.py' -v
       - name: Collect official updates
@@ -71,6 +75,8 @@ jobs:
             git commit -m "Refresh official SEBI desk sources"
             git push origin "HEAD:$DEFAULT_BRANCH"
           fi
+      - name: Build monthly revision PDFs
+        run: python scripts/monthly.py
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
       - name: Upload static site

@@ -356,7 +356,8 @@
           ["live-updates", "Live Updates"],
           ["todays-gk", "Today's GK"],
           ["hindi-news", "Hindi News"],
-          ["archive", "6-Month Archive"]
+          ["archive", "6-Month Archive"],
+          ["monthly", "Monthly Compilations"]
         ]},
         { g: "SEBI & Economy", items: [
           ["sebi-desk", "SEBI Desk & Changes"],
@@ -470,6 +471,7 @@
         if (state.quizTimer) { clearInterval(state.quizTimer); state.quizTimer = null; }
         state.view = view;
         if (view === "quizzes" && state.quizQs.length === 0) startQuiz(state.quizMode);
+        if (view === "monthly") loadMonthly();
         syncChrome();
         render();
         window.scrollTo({ top: 0, behavior: "instant" });
@@ -1289,6 +1291,42 @@
             </section>`;
       }
 
+      let monthlyData = null, monthlyLoading = false, monthlyFailure = "";
+      async function loadMonthly(force = false) {
+        if (monthlyLoading || (monthlyData && !force)) return;
+        monthlyLoading = true; monthlyFailure = "";
+        if (state.view === "monthly") render();
+        try {
+          const response = await fetch("./monthly/index.json", {cache:"no-store", signal:AbortSignal.timeout(15000)});
+          if (!response.ok) throw Error("HTTP " + response.status);
+          const result = await response.json();
+          if (result.format !== "SEBI_MONTHLY_V1" || !Array.isArray(result.months)) throw Error("Invalid compilation index");
+          monthlyData = result;
+        } catch (e) {
+          monthlyFailure = "Monthly PDFs could not be loaded. Open the published website and retry after the latest GitHub Actions deployment.";
+        } finally {
+          monthlyLoading = false;
+          if (state.view === "monthly") render();
+        }
+      }
+      function viewMonthly() {
+        const head = headerBlock("Exam revision", "Monthly Compilations", "Download focused monthly PDFs: selected current affairs, related static GK questions, answer key and original source links.");
+        const info = '<section class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-4 mb-4"><h2 class="text-base font-semibold mb-1">Recommended look-back</h2><p class="text-sm">Latest 3 months: study in detail. Months 4–6: cover thoroughly. Months 7–12: revise major developments selectively. This is a preparation recommendation based on memory-based Phase I papers; SEBI does not prescribe a fixed current-affairs window.</p><p class="text-xs mt-2 text-[var(--muted-foreground)]">Current month updates automatically. Historical PDFs reflect available dated desk records, not complete backfill.</p></section>';
+        let result = monthlyData ? '<div class="flex flex-wrap justify-between items-center mb-3 gap-2"><p class="text-xs text-[var(--muted-foreground)]">Generated '+esc(new Date(monthlyData.generatedAt).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"}))+' IST · '+esc(String(monthlyData.undatedExcluded||0))+' undated entries excluded</p><button id="monthly-reload" class="rounded border px-3 py-1 text-sm">Reload list</button></div>' : "";
+        if (monthlyFailure) result += '<div class="rounded border p-4 mb-4 text-sm">'+esc(monthlyFailure)+' <button id="monthly-reload" class="underline">Retry</button></div>';
+        if (monthlyLoading) result += '<p class="text-sm p-3">Loading compilation index…</p>';
+        if (monthlyData) {
+          const rows = monthlyData.months.filter(m => /^SEBI_Grade_A_\d{4}-\d{2}\.pdf$/.test(m.file) && /^\d{4}-\d{2}$/.test(m.month));
+          result += '<div class="grid grid-cols-1 md:grid-cols-2 gap-3">'+rows.map((m) => {
+            const coverage = m.available < 20 ? "Limited archive coverage" : "Selected from available records";
+            const badge = m.current ? "Provisional · updates automatically" : coverage;
+            return '<section class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-4 flex flex-col gap-2"><h2 class="text-lg font-semibold">'+esc(m.label)+'</h2><p class="text-xs text-[var(--muted-foreground)]">'+esc(badge)+'</p><p class="text-sm"><strong>'+esc(String(m.topics))+'</strong> selected topics · <strong>'+esc(String(m.questions))+'</strong> static GK questions</p><p class="text-xs text-[var(--muted-foreground)]">'+esc(String(m.available))+' unique dated records in desk'+(m.available<20?' · supplement with official archives':'')+'</p><div class="text-xs">'+Object.entries(m.categories||{}).map(([k,v])=>esc(k)+' ('+esc(String(v))+')').join(' · ')+'</div><a class="inline-flex rounded border border-[var(--primary)] text-[var(--primary)] px-3 py-2 text-sm font-semibold self-start" href="./monthly/'+encodeURIComponent(m.file)+'" download="'+esc(m.file)+'">Download PDF</a></section>';
+          }).join("")+'</div>';
+          if(!rows.length) result += '<p class="text-sm">No dated monthly records yet.</p>';
+        }
+        return head+info+result;
+      }
+
       function render() {
         const app = document.getElementById("app");
         let html = "";
@@ -1297,6 +1335,7 @@
           case "live-updates": html = viewLiveUpdates(); break;
           case "todays-gk": html = viewArticles({ eyebrow: "Daily Current Affairs", title: "Today's GK & High-Priority Briefs", desc: "Factual, exam-oriented current affairs exclusively for SEBI Grade A 2027. Switch Rapid / Standard / Expanded anytime." }); break;
           case "hindi-news": html = viewArticles({ eyebrow: "हिन्दी समाचार कक्ष", title: "Hindi Current Affairs & Official Summaries", desc: "Bilingual summaries and copyright-safe links to reliable Hindi outlets.", hi: true }); break;
+          case "monthly": html = viewMonthly(); break;
           case "archive": html = viewArticles({ eyebrow: "6-Month Backlog Tracker", title: "Historical Current Affairs Archive", desc: "Month-wise coverage labels honestly reflect available briefs.", month: true }); break;
           case "sebi-desk": html = viewSebiDesk(); break;
           case "financial": html = viewArticles({ eyebrow: "SEBI-Relevant Scope Only", title: "Financial & Economic Awareness", desc: "RBI MPC, monetary policy tools, banking products, and sister regulators.", cat: "cat-rbi-banking" }); break;
@@ -1324,6 +1363,8 @@
         // Bind dynamic handlers
         document.querySelectorAll("[data-nav]").forEach(btn => { btn.onclick = () => navigate(btn.dataset.nav); });
         bindArticleActions();
+        const monthlyReload = document.getElementById("monthly-reload");
+        if (monthlyReload) monthlyReload.onclick = () => loadMonthly(true);
 
         const bindVal = (id, key, isSelect = false) => {
           const el = document.getElementById(id);

@@ -6,6 +6,7 @@
   <title>SEBI 2027 Intelligence Desk</title>
   <script src="./data/study.js"></script>
   <script src="./quant.js"></script>
+  <script src="./legal-phase1.js"></script>
   <style>
 *{box-sizing:border-box}html{font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;line-height:1.5}body,h1,h2,h3,h4,p,ul,ol{margin:0}h1,h2,h3,h4{font-size:inherit;font-weight:inherit}ul,ol{padding:0;list-style:none}button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer;border:0;background:none}button:disabled{cursor:not-allowed;opacity:.6}a{color:inherit;text-decoration:none}table{border-collapse:collapse}svg{display:block;max-width:100%}input,select{min-width:0}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--primary);outline-offset:2px}[hidden]{display:none!important}
 :root{--background:#f7f8fa;--foreground:#1d2939;--sidebar:#fff;--card:#fff;--border:#d9e1e9;--content:#edf2f7;--primary:#104b80;--primary-foreground:#fff;--muted-foreground:#64748b;--link:#155c9e;--success:#14734e;--warning:#9c6712;--error:#b42318;--placeholder:#8895a7}
@@ -379,6 +380,7 @@
           ["pyq-explorer", "PYQ Explorer & Audit"],
           ["pyq-intel", "PYQ Intelligence"],
           ["quant-intel", "Quant PYQ Intelligence"],
+          ["legal-phase1", "Legal Phase I PYQ Intelligence"],
           ["quizzes", "Daily MCQs & Mocks"],
           ["flashcards", "Flashcards (SRS)"]
         ]},
@@ -404,7 +406,7 @@
       };
 
       const state = {
-        view: "dashboard",
+        view: location.hash === "#legal-phase1" ? "legal-phase1" : "dashboard",
         readingMode: loadStore("mode", "STANDARD"),
         bookmarks: loadStore("bookmarks", {}),
         mastered: loadStore("mastered", {}),
@@ -476,6 +478,8 @@
         if (state.quizTimer) { clearInterval(state.quizTimer); state.quizTimer = null; }
         if(state.view!==view){state.artMonth="";state.artQ="";state.artCat="";state.artPrio="";state.artTier="";state.artSort="pyq";state.artLimit=60;}
         state.view = view;
+        if(view === "legal-phase1") history.replaceState(null,"","#legal-phase1");
+        else if(location.hash === "#legal-phase1") history.replaceState(null,"",location.pathname+location.search);
         if (view === "quizzes" && state.quizQs.length === 0) startQuiz(state.quizMode);
         if (view === "monthly") loadMonthly();
         syncChrome();
@@ -1090,7 +1094,7 @@
         }
         const labels = ["A","B","C","D","E"];
         const list = D.pyqs.filter(p => (!state.pyqSubj || p.subject === state.pyqSubj) && (!state.pyqYear || String(p.notification_year) === state.pyqYear) && (!state.pyqQ.trim() || `${p.question_text} ${p.topic} ${p.explanation}`.toLowerCase().includes(state.pyqQ.trim().toLowerCase())));
-        return headerBlock("Memory-Based Papers Labelled Explicitly", "PYQ Explorer", "60 General Awareness PYQs + 150 Legal Paper II PYQs extracted directly from your 10 uploaded PDFs.")
+        return headerBlock("Memory-Based Papers Labelled Explicitly", "PYQ Explorer", "Legacy sampled PYQ database. For the fully mapped 2023–24 Phase I Legal papers and separate 2025 practice sample, open Legal Phase I PYQ Intelligence.")
           + `<div class="mb-4 flex gap-2">${tabs.map(([k,l]) => `<button data-pyq-tab="${k}" class="px-3 py-1.5 rounded text-xs font-medium ${state.pyqTab===k?"bg-[var(--primary)] text-[var(--primary-foreground)]":"border border-[var(--border)] bg-[var(--card)]"}">${l}</button>`).join("")}</div>
             <div class="mb-4 flex flex-wrap gap-2 text-xs">
               <input id="pyq-q" value="${esc(state.pyqQ)}" placeholder="Search question text, topic, Act…" class="flex-1 min-w-[200px] rounded border border-[var(--border)] bg-[var(--card)] px-3 py-1.5" />
@@ -1331,7 +1335,7 @@
         const subjs = [...new Set(D.legalUpdates.map(u => u.subject))];
         const list = D.legalUpdates.filter(u => !state.legSubj || u.subject === state.legSubj);
         return headerBlock("Supplementary Legal Stream Workspace", "Legal Paper II Preparation Hub", "Statutory timelines, penalties, legislative distinctions, and Phase II descriptive practice.")
-          + `<div class="mb-4 rounded-lg border border-[var(--border)] bg-[var(--content)] p-3.5 text-xs"><strong>2025 Syllabus Weightage Ref:</strong> Constitution (20%) · Contract/SGA/Partnership/SRA (25%) · CPC/TOPA/Arbitration/Limitation (25%) · Admin/Jurisprudence/Maxims (20%) · Torts &amp; CPA (10%). Verify again when full 2026 advt publishes.</div>
+          + `<div class="mb-4 rounded-lg border border-[var(--border)] bg-[var(--content)] p-3.5 text-xs"><strong>2025 Syllabus Weightage Ref:</strong> <button data-nav="legal-phase1" class="underline font-semibold">Open complete Phase I syllabus and 146-question analysis →</button><br> Constitution (20%) · Contract/SGA/Partnership/SRA (25%) · CPC/TOPA/Arbitration/Limitation (25%) · Admin/Jurisprudence/Maxims (20%) · Torts &amp; CPA (10%). Verify again when the next official advertisement is published.</div>
             <div class="mb-4 flex flex-wrap gap-1.5 text-xs"><button data-leg="" class="px-2.5 py-1 rounded border ${!state.legSubj?"bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]":"bg-[var(--card)] border-[var(--border)]"}">All</button>${subjs.map(s=>`<button data-leg="${esc(s)}" class="px-2.5 py-1 rounded border ${state.legSubj===s?"bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]":"bg-[var(--card)] border-[var(--border)]"}">${esc(s)}</button>`).join("")}</div>
             <div class="space-y-3">${list.map(u=>`<article class="print-card rounded-lg border border-[var(--border)] bg-[var(--card)] p-4 text-xs space-y-1.5">
               <div class="flex flex-wrap gap-2"><span class="px-2 py-0.5 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold">${esc(u.update_type.replace(/_/g," "))}</span><span class="font-semibold text-[var(--primary)]">${esc(u.subject)}</span><span class="font-mono text-[var(--muted-foreground)]">${esc(u.statute_ref)}</span></div>
@@ -1417,6 +1421,7 @@
           case "pyq-explorer": html = viewPyqExplorer(); break;
           case "pyq-intel": html = viewPyqIntel(); break;
           case "quant-intel": html = window.SEBI_QUANT ? window.SEBI_QUANT.render() : headerBlock("Phase I", "Quant PYQ Intelligence", "The analysis script could not load. Refresh the page."); break;
+          case "legal-phase1": html = window.SEBI_LEGAL_PHASE1 ? window.SEBI_LEGAL_PHASE1.render() : headerBlock("Phase I", "Legal PYQ Intelligence", "The analysis script could not load. Refresh the page."); break;
           case "quizzes": html = viewQuizzes(); break;
           case "flashcards": html = viewFlashcards(); break;
           case "revision": html = viewRevision(); break;
@@ -1430,6 +1435,7 @@
         }
         app.innerHTML = html;
         if(state.view === "quant-intel" && window.SEBI_QUANT) window.SEBI_QUANT.bind(app);
+        if(state.view === "legal-phase1" && window.SEBI_LEGAL_PHASE1) window.SEBI_LEGAL_PHASE1.bind(app);
 
         // Bind dynamic handlers
         document.querySelectorAll("[data-nav]").forEach(btn => { btn.onclick = () => navigate(btn.dataset.nav); });

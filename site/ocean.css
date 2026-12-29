@@ -32,8 +32,8 @@
 [data-siddhi-theme="cinema"] #siddhi-topbar #mode-switcher .bg-\[var\(--primary\)\]{color:#0d3c47}
 [data-siddhi-theme="cinema"] #app{
  position:relative;border-radius:21px;margin-top:12px;margin-bottom:15px;padding-top:20px;padding-bottom:30px;min-height:75vh;
- background:linear-gradient(145deg,rgba(230,247,248,.94),rgba(218,240,244,.87));
- border:1px solid #b5e1e9a8;box-shadow:0 10px 38px #042c413b;backdrop-filter:blur(4px)
+ background:linear-gradient(145deg,rgba(230,247,248,.89),rgba(218,240,244,.82));
+ border:1px solid #b5e1e9a8;box-shadow:0 10px 38px #042c413b;backdrop-filter:blur(2px)
 }
 [data-siddhi-theme="cinema"] #app[data-ocean-dashboard],
 [data-siddhi-theme="cinema"] #app:has(.cine-hero){

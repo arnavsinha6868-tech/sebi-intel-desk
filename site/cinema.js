@@ -20,7 +20,7 @@ function activity(key){const d=data.days[key];return !!(d&&(Object.values(d.done
 function streak(){let n=0,ts=Date.now();if(!activity(day(ts)))ts-=86400000;for(let i=0;i<366;i++,ts-=86400000){if(!activity(day(ts)))break;n++;}return n;}
 function prefs(){root.dataset.siddhiTheme=pref(THEME_KEY,"cinema")==="classic"?"classic":"cinema";root.dataset.siddhiMotion=pref(MOTION_KEY,"on")==="off"?"off":"on";
  const t=$("#cine-theme-toggle"),m=$("#cine-motion-toggle");
- if(t){const cinema=root.dataset.siddhiTheme==="cinema";t.textContent=cinema?"Cinema theme":"Classic theme";t.dataset.active=String(cinema);t.setAttribute("aria-pressed",String(cinema));t.title="Switch between cinema and classic appearance";}
+ if(t){const cinema=root.dataset.siddhiTheme==="cinema";t.textContent=cinema?"Ocean theme":"Classic theme";t.dataset.active=String(cinema);t.setAttribute("aria-pressed",String(cinema));t.title="Switch between ocean and classic appearance";}
  if(m){const motion=root.dataset.siddhiMotion==="on"&&!window.matchMedia("(prefers-reduced-motion: reduce)").matches;m.textContent=motion?"Motion on":"Motion off";m.dataset.active=String(motion);m.setAttribute("aria-pressed",String(motion));m.title="Toggle decorative animations; system reduced-motion preferences are respected";}
 }
 function motion(){return root.dataset.siddhiTheme==="cinema"&&root.dataset.siddhiMotion!=="off"&&!window.matchMedia("(prefers-reduced-motion: reduce)").matches;}

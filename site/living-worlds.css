@@ -1,0 +1,55 @@
+/* Realtime cinema scenes. Existing static art is only a graceful fallback. */
+[data-siddhi-theme="cinema"] .living-ready{
+ position:relative;isolation:isolate;overflow:hidden;
+}
+[data-siddhi-theme="cinema"] .cine-world-art.living-ready{
+ aspect-ratio:1.74;background:var(--living-sky)!important;border-radius:15px 15px 0 0;
+}
+[data-siddhi-theme="cinema"] .cine-world-art.living-ready::after{
+ z-index:1;pointer-events:none;opacity:.68;background:radial-gradient(ellipse at center 15%,transparent 48%,#142b4930 95%),linear-gradient(0deg,#14264210,transparent 38%);
+}
+.cine-world[data-world="gk"]{--living-sky:radial-gradient(ellipse at 50% 0%,#7cdece 0%,#3fbbbd 25%,#2487a9 62%,#133e73 100%);--living-glow:#a9f6da}
+.cine-world[data-world="quant"]{--living-sky:radial-gradient(ellipse at 76% 15%,#837dc2 0%,#4c548d 24%,#272e61 58%,#182447 100%);--living-glow:#d0b8ff}
+.cine-world[data-world="english"]{--living-sky:radial-gradient(ellipse at 62% 2%,#ffebb1,#e7ae76 37%,#b87856 70%,#704a51 100%);--living-glow:#ffe5ab}
+.cine-world[data-world="reasoning"]{--living-sky:radial-gradient(ellipse at 48% 3%,#edbaf8 0%,#ad86d2 37%,#6a519c 69%,#4a3d83 100%);--living-glow:#f1d9ff}
+.cine-world[data-world="legal"]{--living-sky:radial-gradient(ellipse at 60% 8%,#ef9c79,#ac6591 33%,#755281 65%,#472e5c 100%);--living-glow:#ffd78a}
+.cine-world[data-world="descriptive"]{--living-sky:radial-gradient(ellipse at 44% 8%,#ffdeab 0%,#e79d80 35%,#bf7976 65%,#6c536a 100%);--living-glow:#ffe3af}
+.living-ready::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;opacity:.76;background:radial-gradient(ellipse at 50% 87%,#152a3b61 0%,transparent 30%),radial-gradient(ellipse at 50% 26%,var(--living-glow,#dbefe3) 0%,transparent 46%);mix-blend-mode:soft-light;animation:living-light 7s ease-in-out infinite}
+@keyframes living-light{0%,100%{transform:scale(1);opacity:.65}50%{transform:scale(1.18);opacity:.92}}
+.living-canvas{display:block;position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none}
+[data-siddhi-theme="cinema"] .cine-hero.living-hero{
+ min-height:344px;background:radial-gradient(ellipse at 80% 40%,#486a61 0%,#284a4a 35%,#183943 59%,#102b39 100%);overflow:hidden;
+}
+[data-siddhi-theme="cinema"] .cine-hero.living-hero::before{z-index:1;background:linear-gradient(90deg,#102f3c 0%,#123340e3 30%,#14394561 53%,transparent 70%);pointer-events:none}
+.living-hero-stage{position:absolute!important;z-index:1;inset:0 0 0 auto;width:54%;height:100%;--living-glow:#f3ca7c;background:radial-gradient(ellipse at 57% 16%,#f0ca8b77,transparent 60%),radial-gradient(ellipse at 62% 84%,#172d3188,transparent 43%);overflow:hidden}
+.living-hero-stage .living-canvas{cursor:default;pointer-events:none}
+.living-hero-stage::before{background:radial-gradient(ellipse at 50% 90%,#111c286d,transparent 38%),radial-gradient(ellipse at 62% 20%,#ffe3a5,transparent 53%)}
+.living-greet{position:absolute;z-index:3;bottom:16px;right:17px;border:1px solid #fff4cd80;background:#173b44d9;color:#fff4cc;font-weight:750;border-radius:999px;padding:7px 13px;font-size:12px;box-shadow:0 3px 12px #122d3a72;backdrop-filter:blur(8px)}
+.living-greet:hover,.living-greet:focus-visible{background:#f9d68d;color:#1c4147}
+.living-bubble{position:absolute;z-index:3;top:12px;right:13px;width:min(70%,220px);border:1px solid #f8ddb0;background:#fff7e7;color:#263f43;padding:9px 12px;border-radius:15px 15px 4px 15px;box-shadow:0 5px 18px #102c3950;font-size:12px;font-weight:650}
+.living-bubble:not([hidden]){animation:living-pop .26s cubic-bezier(.2,1.4,.38,1) both}
+@keyframes living-pop{from{transform:scale(.87) translateY(5px);opacity:0}to{transform:none;opacity:1}}
+[data-siddhi-theme="cinema"] #app[data-cine-world] :is(.sp-header,.lm-header,.lp>header).living-header::after{display:none}
+.living-header-stage{position:absolute!important;top:0;right:0;bottom:0;width:29%;border-radius:0 15px 15px 0;background:radial-gradient(ellipse at 55% 40%,var(--world-wash),transparent 80%);pointer-events:auto;overflow:hidden}
+.living-inline-stage{height:100px;width:155px;float:right;border-radius:13px;overflow:hidden;background:radial-gradient(ellipse at 50% 20%,#d7ede5,#a1c8bc);margin:0 0 8px 10px}
+[data-cine-world="gk"] .living-inline-stage,[data-cine-world="gk"] .living-header-stage{background:radial-gradient(ellipse at 50% 0%,#9de0d6,#4a9cbb)}
+[data-cine-world="quant"] .living-inline-stage,[data-cine-world="quant"] .living-header-stage{background:radial-gradient(ellipse at 50% 0%,#b5b2e5,#5d6396)}
+[data-cine-world="english"] .living-inline-stage,[data-cine-world="english"] .living-header-stage{background:radial-gradient(ellipse at 50% 0%,#f8dcae,#b78562)}
+[data-cine-world="reasoning"] .living-inline-stage,[data-cine-world="reasoning"] .living-header-stage{background:radial-gradient(ellipse at 50% 0%,#ecd4fa,#997bb8)}
+[data-cine-world="legal"] .living-inline-stage,[data-cine-world="legal"] .living-header-stage{background:radial-gradient(ellipse at 50% 0%,#f1c4a0,#a9789a)}
+[data-cine-world="descriptive"] .living-inline-stage,[data-cine-world="descriptive"] .living-header-stage{background:radial-gradient(ellipse at 50% 0%,#f9d7a5,#b78380)}
+[data-siddhi-theme="classic"] :is(.living-header-stage,.living-inline-stage,.living-hero-stage){display:none!important}
+#app.cine-exam :is(.living-header-stage,.living-inline-stage){display:none!important}
+@media(max-width:900px){.cine-world-art.living-ready{aspect-ratio:1.5}.living-hero-stage{width:47%}}
+@media(max-width:620px){
+ [data-siddhi-theme="cinema"] .cine-hero.living-hero{align-items:end;min-height:488px;padding-top:240px}
+ .living-hero-stage{inset:0 0 auto;width:100%;height:257px;z-index:1}
+ [data-siddhi-theme="cinema"] .cine-hero.living-hero::before{background:linear-gradient(0deg,#102e39 0%,#153944 42%,#15394421 64%,transparent 100%)}
+ .living-greet{top:10px;right:10px;bottom:auto;font-size:10px;padding:6px 9px}.living-bubble{top:45px;right:10px;font-size:11px}
+ [data-siddhi-theme="cinema"] .cine-world-art.living-ready{aspect-ratio:1.25}
+ .living-inline-stage{width:95px;height:88px;margin-left:6px}
+ .living-header-stage{width:26%}
+}
+@media print{.living-header-stage,.living-inline-stage,.living-hero-stage,.living-canvas{display:none!important}}
+@media(prefers-reduced-motion:reduce){.living-ready::before,.living-bubble{animation:none!important}}
+[data-siddhi-motion="off"] .living-ready::before,[data-siddhi-motion="off"] .living-bubble{animation:none!important}

@@ -827,7 +827,7 @@
   const latest=D.articles.map(publicationDay).filter(d=>d&&d<now).sort().at(-1);
   const undated=D.articles.filter(a=>!publicationDay(a)&&a.d===now).length;
   let note=all.length?`${all.length} confirmed dated update${all.length===1?"":"s"} for today.`:ok.length===ids.length?"No confirmed dated news for today in the latest published desk data. All six news sources have been checked today; this does not mean nothing will be published later.":checked.length?"No confirmed dated news for today yet. Some sources have not completed a successful check today.":"No confirmed dated news for today yet. Waiting for today's official collection.";
-  return `<section class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-4 mb-4"><h2 class="text-lg font-semibold">${fmtDate(now)} · Today’s GK</h2><p class="text-sm mt-1">${esc(note)}</p><p class="mt-2 text-xs text-[var(--muted-foreground)]">Last news check: ${last?esc(ist(last)):"Not yet checked today"} · ${ok.length}/6 sources successful today · Scheduled news checks: 7 AM, 1 PM and 8 PM IST (GitHub may start late).${latest?` Latest earlier publication: ${fmtDate(latest)}.`:""}${undated?` ${undated} undated update(s) discovered today are kept separately.`:""}</p><div class="flex flex-wrap gap-2 mt-3"><button data-refresh-news class="rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] px-3 py-2 text-xs font-semibold">Refresh published data</button><button data-nav="current-months" class="rounded border border-[var(--border)] px-3 py-2 text-xs font-medium">Open ${esc(monthLabel(now.slice(0,7)))}</button><button data-nav="undated-news" class="rounded border border-[var(--border)] px-3 py-2 text-xs font-medium">Undated updates</button></div></section>`;
+  return `<section class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-4 mb-4"><h2 class="text-lg font-semibold">${fmtDate(now)} · Today’s GK</h2><p class="text-sm mt-1">${esc(note)}</p><p class="mt-2 text-xs text-[var(--muted-foreground)]">Last news check: ${last?esc(ist(last)):"Not yet checked today"} · ${ok.length}/6 sources successful today · Scheduled news checks: hourly, nominally at 47 minutes past each hour IST (GitHub may start late).${latest?` Latest earlier publication: ${fmtDate(latest)}.`:""}${undated?` ${undated} undated update(s) discovered today are kept separately.`:""}</p><div class="flex flex-wrap gap-2 mt-3"><button data-refresh-news class="rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] px-3 py-2 text-xs font-semibold">Refresh published data</button><button data-nav="current-months" class="rounded border border-[var(--border)] px-3 py-2 text-xs font-medium">Open ${esc(monthLabel(now.slice(0,7)))}</button><button data-nav="undated-news" class="rounded border border-[var(--border)] px-3 py-2 text-xs font-medium">Undated updates</button></div></section>`;
 }
 
       function viewArticles(opts) {
@@ -1862,7 +1862,7 @@
               <button data-nav="todays-gk" class="text-left rounded border p-3"><span class="text-xs">Additional current affairs</span><div class="text-2xl font-bold text-[var(--primary)]">${D.articles.length-seedArticles.length}</div></button>
               <button data-nav="exam-info" class="text-left rounded border p-3"><span class="text-xs">Additional Careers listings</span><div class="text-2xl font-bold text-[var(--primary)]">${D.recruitment.length-seedRecruitment.length}</div></button>
             </div>
-            <p class="text-sm">${hostedMode?"<strong>Scheduled collection:</strong> current affairs at 7 AM, 1 PM and 8 PM IST; Careers and results every 4 hours. GitHub Actions runs even when your laptop is off. Scheduled runs may be delayed.":"<strong>Offline mode:</strong> import JSON or open the published site for automatically collected updates."}</p>
+            <p class="text-sm">${hostedMode?"<strong>Scheduled collection:</strong> current affairs hourly (around :47 IST); Careers and results every 2 hours. GitHub Actions runs even when your laptop is off. Scheduled runs may be delayed.":"<strong>Offline mode:</strong> import JSON or open the published site for automatically collected updates."}</p>
             <div class="flex flex-wrap gap-2 items-center">
               ${hostedMode?`<button id="btn-load-published" class="rounded bg-[var(--primary)] text-[var(--primary-foreground)] px-3 py-2 text-sm font-semibold">Load latest published updates</button><a href="${actionsURL}" target="_blank" rel="noopener noreferrer" class="rounded border px-3 py-2 text-sm text-[var(--link)]">GitHub Actions · Run workflow ↗</a>`:""}
               <button id="btn-open-json" class="rounded border px-3 py-2 text-sm font-medium">Import manual update</button>
@@ -1930,7 +1930,7 @@
       document.getElementById("btn-fetch-now").onclick=()=>refresh();
       applyLive();syncChrome();render();updateChrome();
       // Avoid hammering blocked feeds on every reopen; each missed slot is attempted once.
-      if(hostedMode){pollPublished();setInterval(pollPublished,5*60*1000);window.addEventListener("focus",()=>pollPublished());}
+      if(hostedMode){pollPublished();setInterval(pollPublished,3*60*1000);window.addEventListener("focus",()=>pollPublished());}
       else{updateChrome();}
     })();
   </script>

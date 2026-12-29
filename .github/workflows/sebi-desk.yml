@@ -9,12 +9,10 @@ on:
       - 'scripts/**'
       - '.github/workflows/sebi-desk.yml'
   schedule:
-    # UTC: 01:30 / 07:30 = 07:00 / 13:00 IST
-    - cron: '30 1,7 * * *'
-    # UTC: 02:30 / 06:30 / 10:30 / 18:30 / 22:30 = 08:00 / 12:00 / 16:00 / 00:00 / 04:00 IST
-    - cron: '30 2,6,10,18,22 * * *'
-    # UTC: 14:30 = 20:00 IST, check both sets together
-    - cron: '30 14 * * *'
+    # IST: 01:47, 03:47, ..., 23:47 — current affairs and Careers together.
+    - cron: '17 */2 * * *'
+    # IST: 00:47, 02:47, ..., 22:47 — current affairs only.
+    - cron: '17 1-23/2 * * *'
 
 permissions:
   contents: write
@@ -58,8 +56,8 @@ jobs:
           mode=all
           if [[ "$GITHUB_EVENT_NAME" == "schedule" ]]; then
             case "$SCHEDULE" in
-              '30 1,7 * * *') mode=current ;;
-              '30 2,6,10,18,22 * * *') mode=careers ;;
+              '17 1-23/2 * * *') mode=current ;;
+              '17 */2 * * *') mode=all ;;
             esac
           fi
           python scripts/update.py --mode "$mode"

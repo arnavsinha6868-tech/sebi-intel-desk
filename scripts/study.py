@@ -21,8 +21,8 @@ SEBI_SECTION_IDS = {"sebi-11","sebi-11b","sebi-11c","sebi-15t","sebi-15z","sebi-
 OTHER_LEGAL_IDS = {"companies-212","companies-2-87","companies-8","companies-2-78","sebi-reit-exit","sebi-invit-exit","digilocker-9a","sebi-settle25","tax-285ba","sebi-dt9c"}
 DATE = r"(?:\d{1,2}\s+(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+20\d{2}|(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+\d{1,2},?\s+20\d{2})"
 AMOUNT = r"(?:₹\s*|Rs\.?\s*|INR\s*)\d[\d,]*(?:\.\d+)?(?:\s*(?:crores?|lakhs?|million|billion))?"
-ROUTINE = re.compile(r"\b(?:appeal no\b|recovery certificate|remittance|attachment|release order|completion order|adjudication order|settlement order|monetary penalty|extension of period|conviction by the special court)\b",re.I)
-NOISE = re.compile(r"\b(?:stocks? to buy|stock picks|should (?:you|investors) (?:buy|sell|book)|share price|stock price|market prediction|brokerage.?s? .*target|target prices|stock tanks|stock down|shares? (?:slip|crash|rally|jump|rise|fall|spike)|shares? up|52.week (?:high|low)|own any|own them|daily market|\b200.dmas?\b|\bvwap\b|\brsi\b)\b",re.I)
+ROUTINE = re.compile(r"\b(?:appeal no\b|recovery certificate|remittance|attachment|release order|completion order|adjudication order|settlement order|monetary penalty|extension of period|conviction by the special court|money market operations as on)\b",re.I)
+NOISE = re.compile(r"\b(?:stocks? to buy|stock picks|makes (?:stellar|strong|weak|muted|market) debut|lists at .*premium|lists at .*discount|should (?:you|investors) (?:buy|sell|book)|share price|stock price|market prediction|brokerage.?s? .*target|target prices|stock tanks|stock down|shares? (?:slip|crash|rally|jump|rise|fall|spike)|shares? up|52.week (?:high|low)|own any|own them|daily market|\b200.dmas?\b|\bvwap\b|\brsi\b)\b",re.I)
 def clean(s):
     return re.sub(r"\s+"," ",str(s or "").replace("\u200b","")).strip()
 def redact(s):
@@ -74,6 +74,8 @@ def match_topics(a, static):
     br_context=bool(re.search(r"banking regulation act|section\s*35\s*a",combined,re.I)) and (inst=="rbi" or "banking regulation act" in combined.lower())
     sebi_context=inst=="sebi" or bool(re.search(r"\bsebi act\b|securities and exchange board of india act",combined,re.I))
     rbi_act_context=inst=="rbi" or bool(re.search(r"\brbi act\b|reserve bank of india act",combined,re.I))
+    if inst=="rbi" and re.search(r"\bmoney market operations as on\b",h,re.I):
+        return [next(x for x in RULES if x["id"]=="rbi-money-market")]
     items=[]
     for r in RULES:
         k=r["id"]
@@ -140,6 +142,8 @@ def news_brief(a):
         return "RBI extended the existing restrictions on Innovative Co-operative Urban Bank, New Delhi, by three months, from 4 January to 4 April 2027, subject to review. The earlier directions remain in force; extension does not mean RBI is satisfied with the bank's financial position."
     if "npci operates upi" in h.lower():
         return "NPCI was incorporated in 2008 as a not-for-profit company under the then Companies Act framework. It operates retail payment systems including UPI, IMPS and RuPay. The current equivalent not-for-profit company framework is Section 8 of the Companies Act, 2013."
+    if institution(a)=="rbi" and re.search(r"\bmoney market operations as on\b",h,re.I):
+        return "RBI published its routine money-market operations update for the observation date in the headline. Focus on the types of short-term funding and the meaning of money-market rates; a daily operational report is not a monetary policy decision."
     if e:return e
     if "key decisions taken in the sebi board meeting dated 22nd december, 2026" in h.lower():
         return "At its 216th meeting on 22 December 2026, SEBI approved amendments to the ICDR Regulations, 2018 to revise the SME IPO framework. The objective is to improve access to capital and market liquidity while retaining investor safeguards. Board approval and the effective date of notified regulations are distinct."

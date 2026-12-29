@@ -58,7 +58,7 @@ THEMES = [
     (r"\b(?:celebrity brand valuation|kroll)\b", ["Brand Valuation"]),
 ]
 THEMES=[(re.compile(pattern,re.I), set(labels)) for pattern,labels in THEMES]
-ROUTINE=re.compile(r"\b(?:appeal no\b|recovery certificate|attachment|remittance|adjudication order|settlement order|release order|completion order|monetary penalty|extension of period|auction of government|draft offer document|tender|share price|stock picks|stocks? to buy)\b",re.I)
+ROUTINE=re.compile(r"\b(?:appeal no\b|recovery certificate|attachment|remittance|adjudication order|settlement order|release order|completion order|monetary penalty|extension of period|auction of government|money market operations as on|makes (?:stellar|strong|weak|muted|market) debut|lists at .*premium|lists at .*discount|draft offer document|tender|share price|stock picks|stocks? to buy)\b",re.I)
 PRIORITY={"VERY_HIGH":70,"HIGH":45,"MODERATE":20,"LOW":0}
 
 def rank(a,card,pyqs=None):

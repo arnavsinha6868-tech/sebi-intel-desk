@@ -20,6 +20,13 @@ class PYQOrderTests(unittest.TestCase):
         self.assertLessEqual(pyq_rank.rank({},rec,SAMPLE)["score"],25)
         rec["headline"]="Share price rises after REIT listing";rec["priority"]="LOW"
         self.assertLessEqual(pyq_rank.rank({},rec,SAMPLE)["score"],12)
+    def test_daily_money_market_and_listing(self):
+        c=study.annotate({"h":"Money Market Operations as on December 28, 2026","s":"RBI Official"},[],SAMPLE)
+        self.assertEqual(c["notes"][0]["id"],"rbi-money-market")
+        self.assertTrue(c["pyqRank"]["routine"])
+        c=study.annotate({"h":"Example makes stellar debut, lists at 50% premium over IPO price","s":"Business Standard","p":"VERY_HIGH"},[],SAMPLE)
+        self.assertEqual(c["priority"],"LOW")
+        self.assertLessEqual(c["pyqRank"]["score"],12)
     def test_counts_from_sample(self):
         counts=[{"subject":"General Awareness","topic":"General current affairs and Static GK","subtopic":"National Affairs"} for _ in range(3)]+SAMPLE
         r=pyq_rank.rank({},{"headline":"Policy update","category":"cat-general","priority":"HIGH","notes":[]},counts)

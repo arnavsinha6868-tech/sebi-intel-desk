@@ -786,7 +786,7 @@
   if(Number.isFinite(n))return n;
   const count={"cat-general":24,"cat-sebi":11,"cat-economy":10,"cat-rbi-banking":7,"cat-schemes":5,"cat-reports":3}[a.c]||0;
   let s=({"VERY_HIGH":70,"HIGH":45,"MODERATE":20,"LOW":0}[a.p]??20)+count;
-  if(/\b(?:appeal no\b|recovery certificate|attachment|remittance|adjudication order|settlement order|release order|completion order|monetary penalty|extension of period|auction of government|draft offer document|tender|share price|stock picks|stocks? to buy)\b/i.test(a.h))s=Math.min(s,25);
+  if(/\b(?:appeal no\b|recovery certificate|attachment|remittance|adjudication order|settlement order|release order|completion order|monetary penalty|extension of period|auction of government|money market operations as on|makes (?:stellar|strong|weak|muted|market) debut|lists at .*premium|lists at .*discount|draft offer document|tender|share price|stock picks|stocks? to buy)\b/i.test(a.h))s=Math.min(s,25);
   if(a.p==="LOW")s=Math.min(s,12);
   return s;
 }
@@ -796,8 +796,8 @@
 }
 
       function staticRank(f) {
-  const direct=new Set((f.lp||[]).filter(x=>x.mt==="DIRECT").map(x=>x.id)).size;
-  const related=new Set((f.lp||[]).filter(x=>x.mt==="RELATED").map(x=>x.id)).size;
+  const direct=new Set((f.lp||[]).filter(x=>x.mt==="DIRECT"&&x.id?.includes("-ga-")).map(x=>x.id)).size;
+  const related=new Set((f.lp||[]).filter(x=>x.mt==="RELATED"&&x.id?.includes("-ga-")).map(x=>x.id)).size;
   return Math.min(direct,8)*100+Math.min(related,8)*10+({"VERY_HIGH":4,"HIGH":3,"MODERATE":2,"LOW":1}[f.p]||0);
 }
 
@@ -1019,7 +1019,7 @@
           return true;
         });
         list.sort((a,b)=>staticRank(b)-staticRank(a)||a.t.localeCompare(b.t));
-        return headerBlock(`Independent Library · ${D.staticGk.length} Facts · ${linkedCount} Linked to PYQs (${directCount} Direct)`, "Static GK Library", "Directly tested static facts first, then related expansion facts and remaining facts by priority, with a dedicated Linked Static PYQ column — click any badge to preview the exact question, options, answer, and explanation.")
+        return headerBlock(`Independent Library · ${D.staticGk.length} Facts · ${linkedCount} Linked to PYQs (${directCount} Direct)`, "Static GK Library", "Directly tested General Awareness static facts first, then related expansion facts and remaining facts by priority, with a dedicated Linked Static PYQ column — click any badge to preview the exact question, options, answer, and explanation.")
           + `<div class="mb-3 flex flex-wrap gap-2 text-xs rounded-lg border border-[var(--border)] bg-[var(--card)] p-2.5">
               <input id="sgk-q" value="${esc(state.sgkQ)}" placeholder="Search abbreviations, HQ, Acts, PYQ year (e.g. 2024 Q42)…" class="flex-1 min-w-[200px] rounded border border-[var(--border)] bg-[var(--background)] px-3 py-1.5" />
               <select id="sgk-cat" class="rounded border border-[var(--border)] bg-[var(--background)] px-2.5 py-1.5 max-w-xs"><option value="">All Categories (${cats.length})</option>${cats.map(c => `<option value="${esc(c)}" ${state.sgkCat===c?"selected":""}>${esc(c)}</option>`).join("")}</select>

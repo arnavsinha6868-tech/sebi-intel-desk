@@ -4,6 +4,7 @@ the article data for internal provenance and verification, not in the study UI.
 """
 from __future__ import annotations
 import json
+import pyq_rank
 import re
 from collections import Counter
 from pathlib import Path
@@ -183,7 +184,7 @@ def news_brief(a):
     if len(s)>420:s=s[:420].rsplit(" ",1)[0]+"…"
     return s
 
-def annotate(a, static):
+def annotate(a, static, pyqs=None):
     h=redact(a.get("h"))
     inst=institution(a)
     selected=match_topics(a,static)
@@ -219,9 +220,11 @@ def annotate(a, static):
         notes.append({"id":"unmapped-provision","title":"Provision requiring verification",
                         "meaning":"This update refers to "+", ".join(dict.fromkeys(unresolved))+". Its exact scope has not yet been mapped to a verified explanatory note.",
                         "exam":"Do not infer the provision's meaning from its number; section numbers can refer to different laws."})
-    return {"headline":h,"brief":brief,"category":cat,"categoryLabel":CATEGORIES[cat],"priority":prio,
+    card={"headline":h,"brief":brief,"category":cat,"categoryLabel":CATEGORIES[cat],"priority":prio,
             "questionType":"Legal provision" if legal else "Institution / concept" if notes else "Current affair",
             "notes":notes,"coverage":"mapped" if selected else "pending"}
+    card["pyqRank"]=pyq_rank.rank(a,card,pyqs)
+    return card
 def seed_live():
     html=(ROOT/"site/index.html").read_text(encoding="utf-8")
     m=re.search(r"window\.__SEBI_DATA__\s*=\s*(\{[^\n]+\});",html)
@@ -232,7 +235,7 @@ def main():
     entries={}
     for a in seed["articles"]+live["articles"]:
         if isinstance(a,dict) and a.get("id") and a.get("h"):
-            entries[a["id"]]=annotate(a,seed["staticGk"])
+            entries[a["id"]]=annotate(a,seed["staticGk"],seed["pyqs"])
     result={"format":"SEBI_STUDY_V1","articles":entries}
     file=ROOT/"site/data/study.json"
     data=json.dumps(result,ensure_ascii=False,separators=(",",":"))

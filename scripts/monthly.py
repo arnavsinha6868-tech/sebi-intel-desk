@@ -27,7 +27,7 @@ CATS = {
     "cat-reports": "Reports and indices",
     "cat-general": "General awareness",
 }
-ORDER = list(CATS)
+ORDER = ["cat-general","cat-sebi","cat-economy","cat-rbi-banking","cat-schemes","cat-reports"]
 LIMIT = 36
 BLUE = colors.HexColor("#104c72")
 GREY = colors.HexColor("#536271")
@@ -138,36 +138,22 @@ def collect(seed, live):
     return list(by_title.values())
 
 def rank(a):
-    h = a["h"]
-    cat = category(a)
-    score = {"VERY_HIGH": 5, "HIGH": 3, "MEDIUM": 1, "LOW": 0}.get(a.get("p"), 0)
-    score += 3 if cat in ("cat-sebi","cat-rbi-banking","cat-economy") else 1
-    score += min(6, 2 * len(SIGNIFICANT.findall(h)))
-    score += 2 if a.get("t") == "OFFICIAL" else 0
-    score += 1 if len(clean(a.get("sum"))) > 120 else 0
-    if ROUTINE.search(h):
-        score -= 8
-    return score
+    return a.get("study",{}).get("pyqRank",{}).get("score",0)
 
 def choose(rows):
-    ordered = sorted(rows, key=lambda a: (-rank(a), dated(a), a["h"]))
-    useful = [a for a in ordered if not ROUTINE.search(a["h"]) and a.get("study",{}).get("priority") != "LOW" and rank(a) >= 3]
-    if not useful:
-        return []
-    # Reserve some seats across exam-relevant categories; fill by overall ranking.
-    quota = {"cat-sebi": 10, "cat-rbi-banking": 7, "cat-economy": 7,
-             "cat-schemes": 4, "cat-reports": 3, "cat-general": 5}
+    ordered = sorted(rows, key=lambda a: (-rank(a), -int(dated(a).replace("-","")), a["h"]))
+    useful = [a for a in ordered if not a.get("study",{}).get("pyqRank",{}).get("routine") and not ROUTINE.search(a["h"]) and a.get("study",{}).get("priority") != "LOW" and rank(a) >= 20]
+    # Reserve room for all represented categories in proportions broadly aligned to the 60-question sample.
+    quota = {"cat-general":14,"cat-sebi":7,"cat-economy":6,"cat-rbi-banking":4,"cat-schemes":3,"cat-reports":2}
     selected, seen = [], set()
     for cat, n in quota.items():
         for a in [x for x in useful if category(x) == cat][:n]:
             selected.append(a); seen.add(id(a))
-    # Do not make a month heavily dominated by one category if enough alternatives exist.
     for a in useful:
-        if len(selected) >= LIMIT:
-            break
+        if len(selected) >= LIMIT: break
         if id(a) not in seen:
             selected.append(a); seen.add(id(a))
-    return sorted(selected, key=lambda a: (ORDER.index(category(a)), -rank(a), dated(a), a["h"]))
+    return sorted(selected, key=lambda a: (-rank(a), -int(dated(a).replace("-","")), a["h"]))
 
 def topic_ids(a):
     # Titles give the strongest signals; the existing short description supplies secondary context.
@@ -276,40 +262,39 @@ def make_pdf(path, month, selected, count, uncertain_count, qs, stamp, month_cur
              p("Provisional: current month, updated automatically." if month_current else "Historical desk coverage; earlier months may be partial.","meta"),
              p(f"Generated {stamp}. Dates use the original desk publication dates, not discovery dates. {uncertain_count} undated discovered entries across the desk are excluded from monthly placement.","small"),
              p("Plan: revise the latest 3 months in detail; cover months 4–6 thoroughly; for months 7–12, revise major regulatory, budget, scheme and report milestones selectively. No official fixed look-back period.","body"),
-             p("Selection method: priority scoring favours substantive regulations, policies, institutions, schemes and reports over repetitive orders and one-off market notices. The explanations are automatically matched to relevant laws and concepts, not independently reviewed exam predictions. Unfamiliar provisions are marked for verification.","small")]
+             p("Study order uses the existing sample of 60 memory-based General Awareness PYQs: category frequency, specific previously tested themes and significance of the development. Routine orders and market noise are deprioritised; the score is not an examination prediction. The explanations are automatically matched to relevant laws and concepts, not independently reviewed exam predictions. Unfamiliar provisions are marked for verification.","small")]
     if count < 20:
         story.append(p("Coverage warning: this month has fewer than 20 dated entries in the existing archive; supplement it with official-source monthly reading.","meta"))
     if not selected:
         story.append(p("No substantive dated topic met the selection rules. Revisit the official archive for this month."))
     n = 0
-    for cat in ORDER:
-        group = [a for a in selected if category(a) == cat]
-        if not group:
-            continue
-        story.append(p(CATS[cat], "sub"))
-        for a in group:
-            n += 1
-            card = a.get("study",{})
-            title = card.get("headline") or clean(a["h"])
-            desc = clean(card.get("brief"))
-            block = [p(f"{n}. {title}","head"),
-                     p(f"{dated(a)}  |  {'Priority topic' if rank(a)>=9 else 'Review topic'}","meta")]
-            if desc:
-                block.append(p("What happened: "+desc))
-            else:
-                block.append(p("The headline establishes the update; detailed event facts are not yet available.","small"))
-            notes=card.get("notes",[])
-            if notes:
-                block.append(p("Related static GK & legal provisions","meta"))
-                first=notes[0]
-                block.extend([p(first["title"],"head"),p(first["meaning"]),p(first["exam"])])
-                story.append(KeepTogether(block))
-                for item in notes[1:]:
-                    story.append(KeepTogether([p(item["title"],"head"),p(item["meaning"]),p(item["exam"])]))
-            else:
-                block.append(p("Topic-specific explanation not yet available; no unrelated facts inserted.","small"))
-                story.append(KeepTogether(block))
-            story.append(Spacer(1,8))
+    story.append(p("Current affairs — PYQ-based study order", "sub"))
+    for a in selected:
+        n += 1
+        card = a.get("study",{})
+        title = card.get("headline") or clean(a["h"])
+        desc = clean(card.get("brief"))
+        block = [p(f"{n}. {title}","head"),
+                 p(f"{dated(a)} | {CATS[category(a)]} | {card.get('priority','MODERATE').replace('_',' ')}","meta")]
+        linked=list(dict.fromkeys(f"{m['theme']} ({m['cycle']} Q{m['question']})" for m in card.get("pyqRank",{}).get("matches",[])))
+        if linked:
+            block.append(p("Related PYQ themes: "+"; ".join(linked[:4]),"small"))
+        if desc:
+            block.append(p("What happened: "+desc))
+        else:
+            block.append(p("The headline establishes the update; detailed event facts are not yet available.","small"))
+        notes=card.get("notes",[])
+        if notes:
+            block.append(p("Related static GK & legal provisions","meta"))
+            first=notes[0]
+            block.extend([p(first["title"],"head"),p(first["meaning"]),p(first["exam"])])
+            story.append(KeepTogether(block))
+            for item in notes[1:]:
+                story.append(KeepTogether([p(item["title"],"head"),p(item["meaning"]),p(item["exam"])]))
+        else:
+            block.append(p("Topic-specific explanation not yet available; no unrelated facts inserted.","small"))
+            story.append(KeepTogether(block))
+        story.append(Spacer(1,8))
     if qs:
         story.extend([PageBreak(),p("Related static GK — active recall","title"),
                       p("Answer the following without looking at the key. These questions are linked to selected topics or their exam-relevant background, not claims that SEBI will repeat them.")])
@@ -358,7 +343,7 @@ def main():
     current = now.strftime("%Y-%m")
     archive = defaultdict(list)
     articles = collect(seed["articles"],live["articles"])
-    articles = [{**a,"study":study.annotate(a,seed["staticGk"])} for a in articles]
+    articles = [{**a,"study":study.annotate(a,seed["staticGk"],seed["pyqs"])} for a in articles]
     uncertain = sum(1 for a in live["articles"] if not dated(a))
     for a in articles:
         month = dated(a)[:7]

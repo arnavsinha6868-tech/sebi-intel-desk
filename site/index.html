@@ -356,8 +356,10 @@
           ["dashboard", "Dashboard"],
           ["live-updates", "Live Updates"],
           ["todays-gk", "Today's GK"],
+          ["current-months", "Dec 2026 Onwards"],
           ["hindi-news", "Hindi News"],
-          ["archive", "6-Month Archive"],
+          ["archive", "Earlier Archive (pre-Dec)"],
+          ["undated-news", "Undated Updates"],
           ["monthly", "Monthly Compilations"]
         ]},
         { g: "SEBI & Economy", items: [
@@ -410,7 +412,7 @@
         perfLogs: loadStore("perfLogs", []),
         fcProgress: loadStore("fcProgress", {}),
         // Filter states
-        artQ: "", artCat: "", artPrio: "", artTier: "", artMonth: "",
+        artQ: "", artCat: "", artPrio: "", artTier: "", artMonth: "", artSort: "pyq", artLimit: 60,
         sebiTab: "changes",
         sgkQ: "", sgkCat: "", sgkType: "ALL", sgkPyq: "ALL",
         expTab: "clusters",
@@ -470,6 +472,7 @@
 
       function navigate(view) {
         if (state.quizTimer) { clearInterval(state.quizTimer); state.quizTimer = null; }
+        if(state.view!==view){state.artMonth="";state.artQ="";state.artCat="";state.artPrio="";state.artTier="";state.artSort="pyq";state.artLimit=60;}
         state.view = view;
         if (view === "quizzes" && state.quizQs.length === 0) startQuiz(state.quizMode);
         if (view === "monthly") loadMonthly();
@@ -585,6 +588,7 @@
               <span class="font-mono text-[var(--muted-foreground)]">${fmtDate(a.d)}${a.auto&&!a.published?" · discovered":""}</span>
             </div>
             <h3 class="text-lg font-semibold leading-snug">${esc(title)}</h3>
+            ${(study.pyqRank?.matches||[]).length?`<p class="text-xs text-[var(--primary)]"><strong>Related PYQ themes:</strong> ${esc([...new Set(study.pyqRank.matches.map(m=>`${m.theme} (${m.cycle} Q${m.question})`))].slice(0,4).join(" · "))}</p>`:""}
             ${(preferHindi||a.l==="bilingual")&&a.hi&&!preferHindi?'<p class="text-xs text-[var(--muted-foreground)]">'+esc(a.hi)+'</p>':""}
             ${summary?'<div class="space-y-1"><h4 class="text-sm font-semibold">What happened</h4><p class="text-sm leading-relaxed">'+esc(summary)+'</p></div>':'<p class="text-xs text-[var(--muted-foreground)]">The available headline establishes the update; detailed event facts are not yet available.</p>'}
             ${preferHindi&&a.shi?'<p class="text-sm leading-relaxed">'+esc(a.shi)+'</p>':""}
@@ -639,7 +643,7 @@
       // Views
       function viewDashboard() {
         const rec = D.recruitment[0];
-        const mustStudy = D.articles.filter(a => a.p === "VERY_HIGH").slice(0, 5);
+        const mustStudy = rankArticles(D.articles.filter(a=>publicationDay(a).slice(0,7)===today().slice(0,7))).slice(0,5);
         const bmCount = Object.keys(state.bookmarks).length;
         const mastCount = Object.keys(state.mastered).length;
         return `
@@ -652,7 +656,7 @@
               </div>
               <div class="flex gap-2 shrink-0">
                 <button data-nav="quizzes" class="rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] px-3.5 py-2 text-xs font-semibold">Start Daily 10-Q Quiz</button>
-                <button data-nav="todays-gk" class="rounded-md border border-[var(--border)] bg-[var(--card)] px-3.5 py-2 text-xs font-medium hover:bg-[var(--content)]">Today's GK</button>
+                <button data-nav="todays-gk" class="rounded-md border border-[var(--border)] bg-[var(--card)] px-3.5 py-2 text-xs font-medium hover:bg-[var(--content)]">Today's GK</button><button data-nav="current-months" class="rounded-md border border-[var(--border)] bg-[var(--card)] px-3.5 py-2 text-xs font-medium hover:bg-[var(--content)]">Current Month</button>
               </div>
             </div>
 
@@ -673,7 +677,7 @@
             </section>` : ""}
 
             <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
-              <button data-nav="todays-gk" class="text-left rounded-lg border border-[var(--border)] bg-[var(--card)] p-4 hover:border-[var(--primary)]">
+              <button data-nav="current-months" class="text-left rounded-lg border border-[var(--border)] bg-[var(--card)] p-4 hover:border-[var(--primary)]">
                 <div class="text-xs text-[var(--muted-foreground)]">Current Affairs Briefs</div>
                 <div class="mt-1 font-mono text-2xl font-bold">${D.articles.length}</div>
                 <div class="text-xs text-[var(--success)]">${mastCount} mastered</div>
@@ -699,8 +703,8 @@
               <div class="lg:col-span-2 space-y-5">
                 <section class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-5">
                   <div class="flex items-center justify-between pb-3 border-b border-[var(--border)]">
-                    <h2 class="text-lg font-semibold">Must-Study Current Affairs</h2>
-                    <button data-nav="todays-gk" class="text-xs text-[var(--link)] hover:underline font-medium">Open Full Feed →</button>
+                    <h2 class="text-lg font-semibold">Must-Study This Month (PYQ Order)</h2>
+                    <button data-nav="current-months" class="text-xs text-[var(--link)] hover:underline font-medium">Open Full Feed →</button>
                   </div>
                   <div class="divide-y divide-[var(--border)]">
                     ${mustStudy.map(a => `<div class="py-3">
@@ -746,7 +750,7 @@
                     <button data-nav="expected-gk" class="text-xs text-[var(--link)] hover:underline">17 Clusters</button>
                   </div>
                   <ul class="divide-y divide-[var(--border)] text-xs">
-                    ${D.staticGk.slice(0, 5).map(f => `<li class="py-2"><div class="font-semibold">${esc(f.t)}</div><div class="text-[var(--muted-foreground)] mt-0.5">${esc(f.f)}</div></li>`).join("")}
+                    ${[...D.staticGk].sort((a,b)=>staticRank(b)-staticRank(a)||a.t.localeCompare(b.t)).slice(0, 5).map(f => `<li class="py-2"><div class="font-semibold">${esc(f.t)}</div><div class="text-[var(--muted-foreground)] mt-0.5">${esc(f.f)}</div></li>`).join("")}
                   </ul>
                 </section>
 
@@ -761,49 +765,115 @@
           </div>`;
       }
 
+      function publicationDay(a) {
+  const d=a.auto?a.published:a.d;
+  return typeof d==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(d)?d:"";
+}
+
+      function monthLabel(m) {
+  if(!/^\d{4}-\d{2}$/.test(m))return m;
+  return new Date(m+"-01T00:00:00Z").toLocaleDateString("en-IN",{month:"long",year:"numeric",timeZone:"Asia/Kolkata"});
+}
+
+      function shiftMonth(m,delta) {
+  const d=new Date(m+"-01T00:00:00Z");
+  d.setUTCMonth(d.getUTCMonth()+delta);
+  return d.toISOString().slice(0,7);
+}
+
+      function pyqScore(a) {
+  const n=a.study?.pyqRank?.score;
+  if(Number.isFinite(n))return n;
+  const count={"cat-general":24,"cat-sebi":11,"cat-economy":10,"cat-rbi-banking":7,"cat-schemes":5,"cat-reports":3}[a.c]||0;
+  let s=({"VERY_HIGH":70,"HIGH":45,"MODERATE":20,"LOW":0}[a.p]??20)+count;
+  if(/\b(?:appeal no\b|recovery certificate|attachment|remittance|adjudication order|settlement order|release order|completion order|monetary penalty|extension of period|auction of government|draft offer document|tender|share price|stock picks|stocks? to buy)\b/i.test(a.h))s=Math.min(s,25);
+  if(a.p==="LOW")s=Math.min(s,12);
+  return s;
+}
+
+      function rankArticles(rows,mode="pyq") {
+  return [...rows].sort((a,b)=>(mode==="latest"?0:pyqScore(b)-pyqScore(a))||publicationDay(b).localeCompare(publicationDay(a))||String(b.d||"").localeCompare(String(a.d||""))||a.h.localeCompare(b.h));
+}
+
+      function staticRank(f) {
+  const direct=new Set((f.lp||[]).filter(x=>x.mt==="DIRECT").map(x=>x.id)).size;
+  const related=new Set((f.lp||[]).filter(x=>x.mt==="RELATED").map(x=>x.id)).size;
+  return Math.min(direct,8)*100+Math.min(related,8)*10+({"VERY_HIGH":4,"HIGH":3,"MODERATE":2,"LOW":1}[f.p]||0);
+}
+
+      function getMonthOptions(rows,scope,nowMonth) {
+  const counts={};
+  for(const a of rows){const m=publicationDay(a).slice(0,7)||"undated";counts[m]=(counts[m]||0)+1}
+  const all=Object.keys(counts).filter(m=>m!=="undated").sort().reverse();
+  if(scope==="ongoing"){
+    const last=shiftMonth(nowMonth<"2026-12"?"2026-12":nowMonth,1);
+    const months=[];for(let m="2026-12";m<=last;m=shiftMonth(m,1))months.push(m);
+    return months.map(m=>[m,counts[m]||0]);
+  }
+  if(scope==="earlier")return [["earlier",rows.filter(a=>publicationDay(a)&&publicationDay(a)<"2026-12-01").length],...all.filter(m=>m<"2026-12").map(m=>[m,counts[m]])];
+  return [["all",rows.length],...all.map(m=>[m,counts[m]]),["undated",counts.undated||0]];
+}
+
+      function newsTodayStatus() {
+  const now=today();
+  const all=D.articles.filter(a=>publicationDay(a)===now);
+  const sources=(publishedState?.sources||{});
+  const ids=["sebi","sebi_press","sebi_circular","rbi_press","rbi_notices","pib"];
+  const checked=ids.map(id=>sources[id]).filter(s=>s?.lastAttempt&&dateIST(new Date(s.lastAttempt))===now);
+  const ok=checked.filter(s=>!s.lastError&&!s.parseError&&s.lastSuccess&&dateIST(new Date(s.lastSuccess))===now);
+  const last=checked.map(s=>s.lastAttempt).sort().at(-1);
+  const latest=D.articles.map(publicationDay).filter(d=>d&&d<now).sort().at(-1);
+  const undated=D.articles.filter(a=>!publicationDay(a)&&a.d===now).length;
+  let note=all.length?`${all.length} confirmed dated update${all.length===1?"":"s"} for today.`:ok.length===ids.length?"No confirmed dated news for today in the latest published desk data. All six news sources have been checked today; this does not mean nothing will be published later.":checked.length?"No confirmed dated news for today yet. Some sources have not completed a successful check today.":"No confirmed dated news for today yet. Waiting for today's official collection.";
+  return `<section class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-4 mb-4"><h2 class="text-lg font-semibold">${fmtDate(now)} · Today’s GK</h2><p class="text-sm mt-1">${esc(note)}</p><p class="mt-2 text-xs text-[var(--muted-foreground)]">Last news check: ${last?esc(ist(last)):"Not yet checked today"} · ${ok.length}/6 sources successful today · Scheduled news checks: 7 AM, 1 PM and 8 PM IST (GitHub may start late).${latest?` Latest earlier publication: ${fmtDate(latest)}.`:""}${undated?` ${undated} undated update(s) discovered today are kept separately.`:""}</p><div class="flex flex-wrap gap-2 mt-3"><button data-refresh-news class="rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] px-3 py-2 text-xs font-semibold">Refresh published data</button><button data-nav="current-months" class="rounded border border-[var(--border)] px-3 py-2 text-xs font-medium">Open ${esc(monthLabel(now.slice(0,7)))}</button><button data-nav="undated-news" class="rounded border border-[var(--border)] px-3 py-2 text-xs font-medium">Undated updates</button></div></section>`;
+}
+
       function viewArticles(opts) {
-        const defaultCat = opts.cat || "";
-        const preferHi = Boolean(opts.hi);
-        const showMonth = Boolean(opts.month);
-        const activeCat = defaultCat || state.artCat;
-        const filtered = D.articles.filter(a => {
-          if (activeCat && a.c !== activeCat && !(opts.cat === "cat-rbi-banking" && a.c === "cat-economy")) return false;
-          if (preferHi && a.l !== "hi" && a.l !== "bilingual" && !a.hi) return false;
-          if (state.artPrio && a.p !== state.artPrio) return false;
-          if (state.artTier && a.t !== state.artTier) return false;
-          if (showMonth && state.artMonth && !a.d.startsWith(state.artMonth)) return false;
-          if (state.artQ.trim()) {
-            const hay = `${a.h} ${a.hi||""} ${a.sum} ${a.sc} ${a.sgk||""}`.toLowerCase();
-            if (!hay.includes(state.artQ.trim().toLowerCase())) return false;
-          }
-          return true;
-        });
-
-        const monthCounts = {};
-        D.articles.forEach(a => { const m = a.d.slice(0, 7); monthCounts[m] = (monthCounts[m] || 0) + 1; });
-        const months = Object.entries(monthCounts).sort((a,b) => b[0].localeCompare(a[0])).slice(0, 8);
-
-        return headerBlock(opts.eyebrow, opts.title, opts.desc)
-          + (preferHi ? `<div class="mb-4 grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs">
-              ${[["PIB Hindi","https://www.pib.gov.in/indexd.aspx?lang=2"],["DD News Hindi","https://ddnews.gov.in/hi/"],["BBC Hindi","https://www.bbc.com/hindi"],["Dainik Jagran","https://www.jagran.com/"],["Amar Ujala","https://www.amarujala.com/"]].map(([n,u]) =>
-                `<a href="${u}" target="_blank" rel="noopener noreferrer" class="rounded border border-[var(--border)] bg-[var(--card)] p-2.5 font-medium text-[var(--link)] hover:border-[var(--primary)]">${n} ↗</a>`).join("")}
-            </div>` : "")
-          + (showMonth ? `<div class="mb-4 grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-              ${months.map(([m, c]) => `<button data-month="${m}" class="rounded border p-2.5 text-left ${state.artMonth === m ? "border-[var(--primary)] bg-[var(--primary)]/10" : "border-[var(--border)] bg-[var(--card)]"}">
-                <div class="font-mono font-semibold">${m}</div>
-                <div class="text-[var(--muted-foreground)]">${c} briefs · ${c >= 25 ? "Substantial" : c >= 10 ? "Partial" : "Limited"}</div>
-              </button>`).join("")}
-            </div>` : "")
-          + `<div class="no-print mb-4 flex flex-wrap items-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--card)] p-2.5 text-xs">
-              <input id="art-q" value="${esc(state.artQ)}" placeholder="Filter headlines, figures, abbreviations…" class="flex-1 min-w-[180px] rounded border border-[var(--border)] bg-[var(--background)] px-3 py-1.5 outline-none" />
-              ${!defaultCat ? `<select id="art-cat" class="rounded border border-[var(--border)] bg-[var(--background)] px-2.5 py-1.5"><option value="">All Categories</option>${Object.entries(CAT_NAMES).map(([k,v]) => `<option value="${k}" ${state.artCat===k?"selected":""}>${v}</option>`).join("")}</select>` : ""}
-              <select id="art-prio" class="rounded border border-[var(--border)] bg-[var(--background)] px-2.5 py-1.5"><option value="">All Priorities</option><option value="VERY_HIGH" ${state.artPrio==="VERY_HIGH"?"selected":""}>Very High</option><option value="HIGH" ${state.artPrio==="HIGH"?"selected":""}>High</option><option value="MODERATE" ${state.artPrio==="MODERATE"?"selected":""}>Moderate</option></select>
-              <select id="art-tier" class="rounded border border-[var(--border)] bg-[var(--background)] px-2.5 py-1.5"><option value="">All Sources</option><option value="OFFICIAL" ${state.artTier==="OFFICIAL"?"selected":""}>Official</option><option value="INTERNATIONAL" ${state.artTier==="INTERNATIONAL"?"selected":""}>International</option><option value="SECONDARY" ${state.artTier==="SECONDARY"?"selected":""}>Secondary</option><option value="HINDI" ${state.artTier==="HINDI"?"selected":""}>Hindi</option></select>
-              <span class="font-mono text-[var(--muted-foreground)] px-1 ml-auto">${filtered.length} briefs</span>
-            </div>`
-          + renderArticleCards(filtered.slice(0, 60), preferHi)
-          + (filtered.length > 60 ? `<p class="mt-3 text-center text-xs text-[var(--muted-foreground)]">Showing latest 60 of ${filtered.length} matching briefs — refine search to narrow down.</p>` : "");
-      }
+  const defaultCat=opts.cat||"",preferHi=Boolean(opts.hi),scope=opts.scope||"all",nowMonth=today().slice(0,7);
+  const activeCat=defaultCat||state.artCat;
+  const base=D.articles.filter(a=>{
+    if(activeCat&&a.c!==activeCat&&!(defaultCat==="cat-rbi-banking"&&a.c==="cat-economy"))return false;
+    if(preferHi&&a.l!=="hi"&&a.l!=="bilingual"&&!a.hi)return false;
+    return true;
+  });
+  const options=getMonthOptions(base,scope,nowMonth);
+  const initial=scope==="ongoing"?(nowMonth<"2026-12"?"2026-12":nowMonth):scope==="earlier"?"earlier":"all";
+  const selected=options.some(([m])=>m===state.artMonth)?state.artMonth:initial;
+  const period=base.filter(a=>{
+    const day=publicationDay(a),m=day.slice(0,7);
+    if(scope==="today")return day===today();
+    if(scope==="undated")return !day;
+    if(scope==="ongoing")return m===selected&&m>="2026-12";
+    if(scope==="earlier")return day&&m<"2026-12"&&(selected==="earlier"||m===selected);
+    return selected==="all"||(selected==="undated"?!day:m===selected);
+  });
+  const filtered=rankArticles(period.filter(a=>{
+    if(state.artPrio&&a.p!==state.artPrio)return false;
+    if(state.artTier&&a.t!==state.artTier)return false;
+    if(state.artQ.trim()&&!`${a.h} ${a.hi||""} ${a.study?.brief||a.sum||""} ${a.sc} ${a.sgk||""} ${(a.study?.pyqRank?.matches||[]).map(x=>x.theme).join(" ")}`.toLowerCase().includes(state.artQ.trim().toLowerCase()))return false;
+    return true;
+  }),state.artSort);
+  const showMonth=scope!=="today"&&scope!=="undated";
+  const title=scope==="ongoing"?"Current Affairs · "+monthLabel(selected):opts.title;
+  const monthName=m=>m==="all"?"All months":m==="earlier"?"All earlier months":m==="undated"?"Undated updates":monthLabel(m);
+  const tabs=showMonth?(scope==="ongoing"?`<div class="mb-4 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">${options.map(([m,c])=>`<button aria-pressed="${selected===m}" data-month="${esc(m)}" class="rounded-lg border p-3 text-left ${selected===m?"border-[var(--primary)] bg-[var(--primary)]/10":"border-[var(--border)] bg-[var(--card)]"}"><div class="font-semibold text-sm">${esc(monthName(m))}</div><div class="text-xs text-[var(--muted-foreground)]">${c} dated briefs${m>nowMonth?" · upcoming":m===nowMonth?" · current month":""}</div></button>`).join("")}</div>`:`<div class="mb-4 flex flex-wrap items-center gap-2"><label for="art-month" class="text-sm font-semibold">Month</label><select id="art-month" class="rounded border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-sm">${options.map(([m,c])=>`<option value="${esc(m)}" ${selected===m?"selected":""}>${esc(monthName(m))} (${c})</option>`).join("")}</select></div>`):"";
+  const cap=state.artLimit||60;
+  return headerBlock(opts.eyebrow,title,opts.desc)
+    +(scope==="today"?newsTodayStatus():"")
+    +(preferHi?`<div class="mb-4 grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">${[["DD News Hindi","https://ddnews.gov.in/hi/"],["BBC Hindi","https://www.bbc.com/hindi"],["Dainik Jagran","https://www.jagran.com/"],["Amar Ujala","https://www.amarujala.com/"]].map(([n,u])=>`<a href="${u}" target="_blank" rel="noopener noreferrer" class="rounded border border-[var(--border)] bg-[var(--card)] p-2.5 font-medium text-[var(--link)]">${n} ↗</a>`).join("")}</div>`:"")
+    +(scope==="ongoing"?`<div class="flex flex-wrap gap-2 mb-4 text-xs"><button data-nav="archive" class="rounded border border-[var(--border)] px-3 py-2">Earlier archive (before Dec 2026)</button><button data-nav="monthly" class="rounded border border-[var(--border)] px-3 py-2">Download monthly PDFs</button><button data-nav="undated-news" class="rounded border border-[var(--border)] px-3 py-2">Undated updates</button></div>`:"")
+    +tabs
+    +`<div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-3 mb-3 text-xs text-[var(--muted-foreground)]"><strong class="text-[var(--foreground)]">PYQ study order:</strong> relevant previously tested themes, category frequency in 60 memory-based GA questions and relevance of the development. Routine notices rank lower. Not official weightage or a prediction.</div>`
+    +`<div class="no-print mb-4 flex flex-wrap items-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--card)] p-2.5 text-xs">
+      <input id="art-q" value="${esc(state.artQ)}" placeholder="Filter headlines, figures, abbreviations…" class="flex-1 min-w-[180px] rounded border border-[var(--border)] bg-[var(--background)] px-3 py-1.5 outline-none"/>
+      ${!defaultCat?`<select id="art-cat" aria-label="Category" class="rounded border border-[var(--border)] bg-[var(--background)] px-2.5 py-1.5"><option value="">All Categories</option>${Object.entries(CAT_NAMES).map(([k,v])=>`<option value="${k}" ${state.artCat===k?"selected":""}>${esc(v)}</option>`).join("")}</select>`:""}
+      <select id="art-prio" aria-label="Priority" class="rounded border border-[var(--border)] bg-[var(--background)] px-2.5 py-1.5"><option value="">All Priorities</option>${[["VERY_HIGH","Very High"],["HIGH","High"],["MODERATE","Moderate"],["LOW","Low"]].map(([k,l])=>`<option value="${k}" ${state.artPrio===k?"selected":""}>${l}</option>`).join("")}</select>
+      <select id="art-tier" aria-label="Source type" class="rounded border border-[var(--border)] bg-[var(--background)] px-2.5 py-1.5"><option value="">All Sources</option>${[["OFFICIAL","Official"],["INTERNATIONAL","International"],["SECONDARY","Secondary"],["HINDI","Hindi"]].map(([k,l])=>`<option value="${k}" ${state.artTier===k?"selected":""}>${l}</option>`).join("")}</select>
+      <select id="art-sort" aria-label="Sort order" class="rounded border border-[var(--border)] bg-[var(--background)] px-2.5 py-1.5"><option value="pyq" ${state.artSort==="pyq"?"selected":""}>PYQ importance (default)</option><option value="latest" ${state.artSort==="latest"?"selected":""}>Newest first</option></select>
+      <span class="font-mono text-[var(--muted-foreground)] ml-auto">${filtered.length} briefs</span></div>`
+    +(filtered.length?renderArticleCards(filtered.slice(0,cap),preferHi):`<div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-6 text-sm text-center text-[var(--muted-foreground)]">${period.length?"No briefs match your filters.":scope==="ongoing"&&selected>nowMonth?"This month has not started. News will appear here automatically when dated updates are collected.":scope==="today"?"No dated articles for today in the desk yet.": "No dated briefs in this selection yet."}</div>`)
+    +(filtered.length>cap?`<div class="mt-4 text-center"><p class="text-xs mb-2">Showing ${cap} of ${filtered.length}</p><button id="art-more" class="rounded border border-[var(--primary)] text-[var(--primary)] px-4 py-2 text-sm">Show 60 more</button></div>`:"");
+}
 
       function viewSebiDesk() {
         const tabs = [["changes", `Regulatory Changes (${D.regulatoryChanges.length})`], ["institutions", `Market Institutions (${D.institutions.length})`], ["briefs", `SEBI Briefs (${D.articles.filter(a=>a.c==="cat-sebi").length})`]];
@@ -846,7 +916,7 @@
               <a href="${safeUrl(i.official_url)}" target="_blank" rel="noopener noreferrer" class="inline-block text-[var(--link)] hover:underline">Official Website ↗</a>
             </div>`).join("") + `</div>`;
         } else {
-          body = renderArticleCards(D.articles.filter(a => a.c === "cat-sebi"));
+          body = viewArticles({eyebrow:"PYQ-ranked briefs",title:"SEBI Current Affairs",desc:"Choose a month or all months.",cat:"cat-sebi"});
         }
         return headerBlock("18.3% of Sampled GA PYQs · High Priority", "SEBI & Securities Markets Desk", "Old-vs-new regulatory comparison engine (clearly distinguishing proposals from operative rules), Market Infrastructure Institutions, and SEBI briefs.")
           + `<div class="mb-4 flex flex-wrap gap-2">${tabs.map(([k, l]) => `<button data-sebi-tab="${k}" class="px-3.5 py-1.5 rounded-md text-xs font-medium ${state.sebiTab === k ? "bg-[var(--primary)] text-[var(--primary-foreground)]" : "border border-[var(--border)] bg-[var(--card)]"}">${l}</button>`).join("")}</div>`
@@ -948,7 +1018,8 @@
           }
           return true;
         });
-        return headerBlock(`Independent Library · ${D.staticGk.length} Facts · ${linkedCount} Linked to PYQs (${directCount} Direct)`, "Static GK Library", "Permanent financial and general static facts with a dedicated Linked Static PYQ column — click any badge to preview the exact question, options, answer, and explanation.")
+        list.sort((a,b)=>staticRank(b)-staticRank(a)||a.t.localeCompare(b.t));
+        return headerBlock(`Independent Library · ${D.staticGk.length} Facts · ${linkedCount} Linked to PYQs (${directCount} Direct)`, "Static GK Library", "Directly tested static facts first, then related expansion facts and remaining facts by priority, with a dedicated Linked Static PYQ column — click any badge to preview the exact question, options, answer, and explanation.")
           + `<div class="mb-3 flex flex-wrap gap-2 text-xs rounded-lg border border-[var(--border)] bg-[var(--card)] p-2.5">
               <input id="sgk-q" value="${esc(state.sgkQ)}" placeholder="Search abbreviations, HQ, Acts, PYQ year (e.g. 2024 Q42)…" class="flex-1 min-w-[200px] rounded border border-[var(--border)] bg-[var(--background)] px-3 py-1.5" />
               <select id="sgk-cat" class="rounded border border-[var(--border)] bg-[var(--background)] px-2.5 py-1.5 max-w-xs"><option value="">All Categories (${cats.length})</option>${cats.map(c => `<option value="${esc(c)}" ${state.sgkCat===c?"selected":""}>${esc(c)}</option>`).join("")}</select>
@@ -983,7 +1054,7 @@
 
       function viewExpectedGk() {
         return headerBlock("PYQ Expansion Engine · Not Guaranteed Questions", "Expected Static GK & 17 Expansion Clusters", "Related revision tables built around verified PYQ themes.")
-          + `<div class="grid gap-4 md:grid-cols-2">` + D.clusters.map(cl => {
+          + `<div class="grid gap-4 md:grid-cols-2">` + [...D.clusters].sort((a,b)=>({"VERY_HIGH":3,"HIGH":2,"MODERATE":1}[b.priority]||0)-({"VERY_HIGH":3,"HIGH":2,"MODERATE":1}[a.priority]||0)).map(cl => {
             const rows = parseArr(cl.revision_table_json);
             return `<section class="print-card rounded-lg border border-[var(--border)] bg-[var(--card)] p-4 space-y-2 text-xs">
               <div class="flex justify-between gap-2"><span class="px-2 py-0.5 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold">${esc(cl.priority.replace("_"," "))}</span><span class="font-mono text-[var(--success)] font-semibold">${esc(cl.source_pyq_ref)}</span></div>
@@ -1310,12 +1381,13 @@
         if (monthlyLoading) result += '<p class="text-sm p-3">Loading compilation index…</p>';
         if (monthlyData) {
           const rows = monthlyData.months.filter(m => /^SEBI_Grade_A_\d{4}-\d{2}\.pdf$/.test(m.file) && /^\d{4}-\d{2}$/.test(m.month));
-          result += '<div class="grid grid-cols-1 md:grid-cols-2 gap-3">'+rows.map((m) => {
+          const pdfCards=group=>'<div class="grid grid-cols-1 md:grid-cols-2 gap-3">'+group.sort((a,b)=>b.month.localeCompare(a.month)).map((m) => {
             const coverage = m.available < 20 ? "Limited archive coverage" : "Selected from available records";
             const badge = m.current ? "Provisional · updates automatically" : coverage;
             return '<section class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-4 flex flex-col gap-2"><h2 class="text-lg font-semibold">'+esc(m.label)+'</h2><p class="text-xs text-[var(--muted-foreground)]">'+esc(badge)+'</p><p class="text-sm"><strong>'+esc(String(m.topics))+'</strong> selected topics · <strong>'+esc(String(m.questions))+'</strong> static GK questions</p><p class="text-xs text-[var(--muted-foreground)]">'+esc(String(m.available))+' unique dated records in desk'+(m.available<20?' · supplement with official archives':'')+'</p><div class="text-xs">'+Object.entries(m.categories||{}).map(([k,v])=>esc(k)+' ('+esc(String(v))+')').join(' · ')+'</div><a class="inline-flex rounded border border-[var(--primary)] text-[var(--primary)] px-3 py-2 text-sm font-semibold self-start" href="./monthly/'+encodeURIComponent(m.file)+'" download="'+esc(m.file)+'">Download PDF</a></section>';
           }).join("")+'</div>';
-          if(!rows.length) result += '<p class="text-sm">No dated monthly records yet.</p>';
+          const recent=rows.filter(m=>m.month>="2026-12"),older=rows.filter(m=>m.month<"2026-12");
+          result += '<h2 class="text-xl font-semibold mt-5 mb-3">December 2026 onwards</h2>'+(recent.length?pdfCards(recent):'<p class="text-sm">No PDFs yet for this period.</p>')+'<h2 class="text-xl font-semibold mt-6 mb-3">Earlier compilations (before December 2026)</h2>'+(older.length?pdfCards(older):'<p class="text-sm">No earlier PDFs yet.</p>');
         }
         return head+info+result;
       }
@@ -1326,10 +1398,12 @@
         switch (state.view) {
           case "dashboard": html = viewDashboard(); break;
           case "live-updates": html = viewLiveUpdates(); break;
-          case "todays-gk": html = viewArticles({ eyebrow: "Daily Current Affairs", title: "Today's GK & High-Priority Briefs", desc: "Current affairs, relevant statutory provisions and explained static GK for SEBI Grade A 2027. Notes are matched automatically; unfamiliar provisions may await verification." }); break;
+          case "todays-gk": html = viewArticles({eyebrow:"Daily Current Affairs",title:"Today’s GK",desc:"Only updates with a confirmed publication date of today. Ranked by PYQ relevance.",scope:"today"}); break;
+          case "current-months": html = viewArticles({eyebrow:"December 2026 onwards",title:"Monthly Current Affairs",desc:"Each month is separate; new months are created automatically. Older months stay in the earlier archive.",scope:"ongoing"}); break;
+          case "undated-news": html = viewArticles({eyebrow:"Dates not confirmed",title:"Undated Updates",desc:"These entries were discovered by the desk but do not have a confirmed publication date; they are not assigned to a publication month.",scope:"undated"}); break;
           case "hindi-news": html = viewArticles({ eyebrow: "हिन्दी समाचार कक्ष", title: "Hindi Current Affairs & Official Summaries", desc: "Bilingual summaries and copyright-safe links to reliable Hindi outlets.", hi: true }); break;
           case "monthly": html = viewMonthly(); break;
-          case "archive": html = viewArticles({ eyebrow: "6-Month Backlog Tracker", title: "Historical Current Affairs Archive", desc: "Month-wise coverage reflects the available briefs. Each card includes topic-linked static explanations.", month: true }); break;
+          case "archive": html = viewArticles({eyebrow:"Before December 2026",title:"Earlier Current Affairs Archive",desc:"All dated earlier records, retained with month filters and PYQ-ranked study order. Historical coverage reflects the available desk records.",scope:"earlier"}); break;
           case "sebi-desk": html = viewSebiDesk(); break;
           case "financial": html = viewArticles({ eyebrow: "SEBI-Relevant Scope Only", title: "Financial & Economic Awareness", desc: "RBI MPC, monetary policy tools, banking products, and sister regulators.", cat: "cat-rbi-banking" }); break;
           case "general": html = viewArticles({ eyebrow: "40% of Sampled GA PYQs", title: "General Current Affairs", desc: "National, international, awards, sports, sci-tech, culture & important days.", cat: "cat-general" }); break;
@@ -1364,6 +1438,7 @@
           if (!el) return;
           el[isSelect ? "onchange" : "oninput"] = (e) => {
             state[key] = e.target.value;
+            if(key.startsWith("art"))state.artLimit=60;
             render();
             if (!isSelect) {
               const next = document.getElementById(id);
@@ -1371,7 +1446,9 @@
             }
           };
         };
-        bindVal("art-q", "artQ"); bindVal("art-cat", "artCat", true); bindVal("art-prio", "artPrio", true); bindVal("art-tier", "artTier", true);
+        bindVal("art-q", "artQ"); bindVal("art-cat", "artCat", true); bindVal("art-prio", "artPrio", true); bindVal("art-tier", "artTier", true); bindVal("art-month","artMonth",true); bindVal("art-sort","artSort",true);
+        const more=document.getElementById("art-more");if(more)more.onclick=()=>{state.artLimit+=60;render();};
+        document.querySelectorAll("[data-refresh-news]").forEach(b=>b.onclick=()=>pollPublished(true));
         bindVal("sgk-q", "sgkQ"); bindVal("sgk-cat", "sgkCat", true); bindVal("sgk-pyq", "sgkPyq", true); bindVal("sgk-type", "sgkType", true);
         document.querySelectorAll("[data-open-pyq]").forEach(b => b.onclick = () => openPyqModal(b.dataset.openPyq, b.dataset.matchType, b.dataset.factTitle));
         bindVal("sch-q", "schQ"); bindVal("sch-sector", "schSector", true);
@@ -1380,7 +1457,7 @@
         bindVal("co-stream", "coStream", true); bindVal("co-type", "coType", true);
         bindVal("fc-deck", "fcDeck", true);
 
-        document.querySelectorAll("[data-month]").forEach(b => b.onclick = () => { state.artMonth = state.artMonth === b.dataset.month ? "" : b.dataset.month; render(); });
+        document.querySelectorAll("[data-month]").forEach(b => b.onclick = () => { state.artMonth = b.dataset.month; state.artLimit=60; render(); });
         document.querySelectorAll("[data-sebi-tab]").forEach(b => b.onclick = () => { state.sebiTab = b.dataset.sebiTab; render(); });
         document.querySelectorAll("[data-apt-f]").forEach(b => b.onclick = () => { state.aptFilter = b.dataset.aptF; render(); });
         document.querySelectorAll("[data-pyq-tab]").forEach(b => b.onclick = () => { state.pyqTab = b.dataset.pyqTab; render(); });
@@ -1748,7 +1825,7 @@
       function refreshView(){
         updateChrome();
         const typing=["INPUT","TEXTAREA","SELECT"].includes(document.activeElement?.tagName);
-        if(!typing&&["dashboard","todays-gk","hindi-news","archive","financial","general","sebi-desk","exam-info","revision","live-updates"].includes(state.view))render();
+        if(!typing&&["dashboard","todays-gk","current-months","undated-news","hindi-news","archive","financial","general","sebi-desk","exam-info","revision","live-updates"].includes(state.view))render();
       }
       async function pollPublished(manual=false){
         if(!hostedMode||syncing)return;

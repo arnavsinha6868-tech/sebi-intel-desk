@@ -7,8 +7,9 @@
   <script src="./data/study.js"></script>
   <script src="./quant.js"></script>
   <script src="./legal-phase1.js?v=topics-20261229"></script>
-  <script src="./legal-mock.js?v=50q-20261229"></script>
-  <script src="./prep-hubs.js?v=study-20261229"></script>
+  <script src="./legal-mock.js?v=performance-20261230"></script>
+  <script src="./prep-hubs.js?v=performance-20261230"></script>
+  <script src="./legal-performance.js?v=performance-20261230"></script>
   <style>
 *{box-sizing:border-box}html{font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;line-height:1.5}body,h1,h2,h3,h4,p,ul,ol{margin:0}h1,h2,h3,h4{font-size:inherit;font-weight:inherit}ul,ol{padding:0;list-style:none}button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer;border:0;background:none}button:disabled{cursor:not-allowed;opacity:.6}a{color:inherit;text-decoration:none}table{border-collapse:collapse}svg{display:block;max-width:100%}input,select{min-width:0}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--primary);outline-offset:2px}[hidden]{display:none!important}
 :root{--background:#f7f8fa;--foreground:#1d2939;--sidebar:#fff;--card:#fff;--border:#d9e1e9;--content:#edf2f7;--primary:#104b80;--primary-foreground:#fff;--muted-foreground:#64748b;--link:#155c9e;--success:#14734e;--warning:#9c6712;--error:#b42318;--placeholder:#8895a7}
@@ -388,8 +389,8 @@
         ]}
       ];
       const GK_ROUTES = ["todays-gk","current-months","hindi-news","archive","undated-news","monthly","sebi-desk","financial","general","schemes","reports","appointments","static-gk","expected-gk","pyq-intel","quizzes","gk-pyqs"];
-      const LEGAL1_ROUTES = ["legal-phase1","legal-phase1-syllabus","legal-mock","legal-sectionals","legal-pyq-practice","legal-pyqs-archive"];
-      const LEGAL2_ROUTES = ["legal-hub","legal-pyqs2-archive"];
+      const LEGAL1_ROUTES = ["legal-phase1","legal-phase1-syllabus","legal-mock","legal-sectionals","legal-pyq-practice","legal-pyqs-archive","legal-performance-p1"];
+      const LEGAL2_ROUTES = ["legal-hub","legal-pyqs2-archive","legal-performance-p2"];
       const ALL_ROUTES = [...NAV_GROUPS.flatMap(g=>g.items.map(x=>x[0])),...GK_ROUTES,...LEGAL1_ROUTES,...LEGAL2_ROUTES,"quant-intel"];
       function getInitialView(){const v=location.hash.slice(1);return ALL_ROUTES.includes(v)?v:"dashboard";}
       const navParent = v => GK_ROUTES.includes(v)?"gk":LEGAL1_ROUTES.includes(v)?"legal-p1":LEGAL2_ROUTES.includes(v)?"legal-p2":v==="quant-intel"?"quant":v;
@@ -1301,7 +1302,7 @@
 
       function viewPerformance() {
         return headerBlock("Personal Mock Tracker", "Performance Analytics", "Log mock scores across all 7 SEBI Grade A subjects. Optional GA benchmark: 18–20 / 25 (NOT an official cut-off).")
-          + `<form id="perf-form" class="mb-5 rounded-lg border border-[var(--border)] bg-[var(--card)] p-4 grid sm:grid-cols-5 gap-2 text-xs">
+          + `<section class="grid md:grid-cols-2 gap-3 mb-5"><article class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-4"><h2 class="text-lg font-semibold">Legal Phase I · Paper 2</h2><p class="mt-1 text-sm text-[var(--muted-foreground)]">Auto-saved legal mock scores, topic-level weaknesses, error log and revision queue.</p><button data-nav="legal-performance-p1" class="mt-3 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] px-3 py-2 text-sm font-semibold">Open Phase I tracker →</button></article><article class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-4"><h2 class="text-lg font-semibold">Legal Phase II · Paper 2</h2><p class="mt-1 text-sm text-[var(--muted-foreground)]">Log objective and assessed descriptive scores; compare full papers and plan revisions.</p><button data-nav="legal-performance-p2" class="mt-3 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] px-3 py-2 text-sm font-semibold">Open Phase II tracker →</button></article></section><form id="perf-form" class="mb-5 rounded-lg border border-[var(--border)] bg-[var(--card)] p-4 grid sm:grid-cols-5 gap-2 text-xs">
               <select id="pf-subj" class="rounded border border-[var(--border)] bg-[var(--background)] px-2 py-2">${["General Awareness","Legal Paper II","Descriptive English","Legal Descriptive","Quantitative Aptitude","Logical Reasoning","English Language"].map(s=>`<option>${s}</option>`).join("")}</select>
               <input id="pf-name" required placeholder="Mock name" class="rounded border border-[var(--border)] bg-[var(--background)] px-2.5 py-2" />
               <input id="pf-score" required type="number" step="0.25" placeholder="Score" class="rounded border border-[var(--border)] bg-[var(--background)] px-2.5 py-2 font-mono" />
@@ -1439,6 +1440,8 @@
           case "reasoning": html = window.SIDDHI_PREP.reasoning(); break;
           case "legal-p1": html = window.SIDDHI_PREP.legal1(); break;
           case "legal-p2": html = window.SIDDHI_PREP.legal2(D); break;
+          case "legal-performance-p1": html = window.SIDDHI_LEGAL_PERFORMANCE ? window.SIDDHI_LEGAL_PERFORMANCE.render("p1") : headerBlock("Legal Phase I","Mock Performance Tracker","Refresh the page if the tracker could not load."); break;
+          case "legal-performance-p2": html = window.SIDDHI_LEGAL_PERFORMANCE ? window.SIDDHI_LEGAL_PERFORMANCE.render("p2") : headerBlock("Legal Phase II","Mock Performance Tracker","Refresh the page if the tracker could not load."); break;
           case "descriptive": html = window.SIDDHI_PREP.descriptive(D,false); break;
           case "descriptive-legal": html = window.SIDDHI_PREP.descriptive(D,true); break;
           case "live-updates": html = viewLiveUpdates(); break;
@@ -1479,6 +1482,7 @@
         if(state.view === "quant-intel" && window.SEBI_QUANT) window.SEBI_QUANT.bind(app);
         if(analysisViews.includes(state.view) && window.SEBI_LEGAL_PHASE1) window.SEBI_LEGAL_PHASE1.bind(app);
         if(mockViews.includes(state.view) && window.SIDDHI_LEGAL_MOCK) window.SIDDHI_LEGAL_MOCK.bind(app);
+        if(["legal-performance-p1","legal-performance-p2"].includes(state.view)&&window.SIDDHI_LEGAL_PERFORMANCE) window.SIDDHI_LEGAL_PERFORMANCE.bind(app);
 
         // Bind dynamic handlers
         document.querySelectorAll("[data-nav]").forEach(btn => { btn.onclick = () => navigate(btn.dataset.nav); });
